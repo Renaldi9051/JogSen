@@ -1,1 +1,36 @@
 @import "tailwindcss";
+
+/* Design tokens (lihat Ui/ dan instruksi proyek). */
+@theme inline {
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+}
+
+@theme {
+  --color-primary: #0f766e;
+  --color-primary-hover: #0b5a54;
+  --color-ink: #1c2b2a;
+  --color-muted: #56656a;
+  --color-outer: #e9eeec; /* background luar (PC) */
+  --color-container: #f7f9f8;
+  --color-mobile: #f4f7f6; /* background layar HP */
+  --color-card: #ffffff;
+  --color-line: #dce3e0;
+  --color-line-soft: #e7ecea;
+
+  /* Chip status: bg / teks */
+  --color-ok-bg: #ddf1ec;
+  --color-ok-fg: #0f5f58;
+  --color-late-bg: #fef3c7;
+  --color-late-fg: #92400e;
+  --color-check-bg: #ede9fe;
+  --color-check-fg: #5b21b6;
+  --color-absent-bg: #ffe4e6;
+  --color-absent-fg: #9f1239;
+
+  --radius-card: 18px;
+  --radius-control: 12px;
+}
+
+body {
+  @apply bg-mobile text-ink font-sans;
+}

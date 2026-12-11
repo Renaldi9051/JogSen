@@ -42,3 +42,6 @@ next-env.d.ts
 
 # env example boleh di-commit
 !.env.example
+
+# Referensi desain, hanya lokal (tidak masuk repo)
+/Ui/

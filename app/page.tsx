@@ -1,8 +1,6 @@
-// Sementara (fase 1). Fase 2 mengganti ini dengan redirect sesuai role.
+import { redirect } from "next/navigation";
+
+// proxy.ts sudah mengarahkan "/" sesuai role. Ini hanya cadangan.
 export default function Home() {
-  return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <p>Absensi: setup selesai.</p>
-    </main>
-  );
+  redirect("/sesi");
 }
