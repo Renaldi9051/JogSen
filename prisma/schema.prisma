@@ -1,0 +1,104 @@
+// Skema mengikuti ACUAN.md bagian 7, ditambah keputusan bagian 15.
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  BOSS
+  KARYAWAN
+}
+
+/// Keputusan boss untuk absen yang punya flags. Null = flags kosong (aman).
+enum ReviewStatus {
+  PERLU_DICEK // dihitung hadir, menunggu keputusan boss
+  SAH // dihitung hadir
+  DITOLAK // dihitung tidak hadir
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  name               String
+  email              String    @unique
+  passwordHash       String
+  role               Role      @default(KARYAWAN)
+  jabatan            String?
+  mustChangePassword Boolean   @default(true)
+  isActive           Boolean   @default(true)
+  deviceId           String?
+  deviceLabel        String? // mis. "Chrome di Android", dari User-Agent saat perangkat dikunci
+  deviceRegisteredAt DateTime? @db.Timestamptz
+  lastLoginAt        DateTime? @db.Timestamptz
+  createdAt          DateTime  @default(now()) @db.Timestamptz
+
+  attendances         Attendance[]     @relation("AttendanceUser")
+  reviewedAttendances Attendance[]     @relation("AttendanceReviewer")
+  reports             ProgressReport[]
+}
+
+model Attendance {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation("AttendanceUser", fields: [userId], references: [id])
+  date   String // "YYYY-MM-DD" versi WIB
+
+  checkInAt        DateTime @db.Timestamptz
+  checkInIp        String
+  checkInLat       Float
+  checkInLng       Float
+  checkInAccuracyM Float
+  checkInDistanceM Float
+  isLate           Boolean  @default(false)
+
+  flags String[] // kosong = aman, berisi alasan = perlu dicek boss
+
+  reviewStatus ReviewStatus?
+  reviewedAt   DateTime?     @db.Timestamptz
+  reviewedById String?
+  reviewedBy   User?         @relation("AttendanceReviewer", fields: [reviewedById], references: [id])
+
+  @@unique([userId, date])
+  @@index([date])
+}
+
+model ProgressReport {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  date      String // "YYYY-MM-DD" versi WIB
+  title     String
+  content   String
+  isLate    Boolean  @default(false) // dikirim lewat Setting.batasLaporan
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([userId, date]) // satu laporan per hari, bisa diedit di hari yang sama
+  @@index([date])
+}
+
+model OfficeIp {
+  id         String    @id @default(cuid())
+  ip         String    @unique
+  createdAt  DateTime  @default(now()) @db.Timestamptz
+  lastUsedAt DateTime? @db.Timestamptz // diisi setiap absen berhasil dari IP ini
+}
+
+/// Satu baris saja (id = 1). Diubah boss lewat Pengaturan dan Jaringan & Lokasi.
+/// Nilai awal diambil dari .env saat seed.
+model Setting {
+  id             Int      @id @default(1)
+  jamMasuk       String   @default("08:00") // "HH:mm" WIB
+  toleransiMenit Int      @default(15)
+  hariKerja      Int[]    @default([1, 2, 3, 4, 5]) // 1 = Senin ... 7 = Minggu
+  officeLat      Float
+  officeLng      Float
+  officeRadiusM  Int      @default(150)
+  laporanWajib   Boolean  @default(true)
+  batasLaporan   String   @default("17:00") // "HH:mm" WIB
+  updatedAt      DateTime @updatedAt @db.Timestamptz
+}
