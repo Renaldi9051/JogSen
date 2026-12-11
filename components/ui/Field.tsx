@@ -4,7 +4,7 @@ import { cn } from "./cn";
 
 // 16px di HP supaya iOS tidak zoom saat input difokus, 14px di PC.
 const control =
-  "w-full rounded-control border border-line bg-card px-3.5 text-base font-normal text-ink outline-none placeholder:text-placeholder focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-container disabled:text-muted lg:text-sm";
+  "w-full rounded-control border border-line bg-card px-3.5 text-base font-normal text-ink outline-none placeholder:text-placeholder focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-container disabled:text-muted read-only:bg-container read-only:focus:border-line read-only:focus:ring-0 lg:text-sm";
 
 /** Label + kontrol + keterangan/error. */
 export function Field({ label, hint, error, children, className }: { label: ReactNode; hint?: ReactNode; error?: string; children: ReactNode; className?: string }) {

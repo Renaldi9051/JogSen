@@ -30,3 +30,33 @@ export function initials(name: string) {
   }
   return (words[0][0] + words[1][0]).toUpperCase();
 }
+
+const fHariTanggal = new Intl.DateTimeFormat("id-ID", { timeZone: TZ, weekday: "long", day: "numeric", month: "short" });
+const fHariPendek = new Intl.DateTimeFormat("id-ID", { timeZone: TZ, weekday: "short" });
+const fTanggalBulanTahun = new Intl.DateTimeFormat("id-ID", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" });
+const fBulanTahun = new Intl.DateTimeFormat("id-ID", { timeZone: TZ, month: "long", year: "numeric" });
+const fHariTanggalPanjang = new Intl.DateTimeFormat("id-ID", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
+
+// Tanggal "YYYY-MM-DD" (WIB) -> Date tengah hari WIB, supaya format tidak bergeser hari.
+const d12 = (date: string) => new Date(`${date}T12:00:00+07:00`);
+
+/** "2026-12-10" -> "Kamis, 10 Des" */
+export const fmtHariTanggal = (date: string) => fHariTanggal.format(d12(date));
+
+/** "2026-12-11" -> "Jumat, 11 Desember" */
+export const fmtHariTanggalPanjang = (date: string) => fHariTanggalPanjang.format(d12(date));
+
+/** "2026-12-10" -> "Kam" */
+export const fmtHariPendek = (date: string) => fHariPendek.format(d12(date));
+
+/** Date -> "2 Des 2026" */
+export const fmtTanggalBulanTahun = (d: Date) => fTanggalBulanTahun.format(d);
+
+/** "2026-12" -> "Desember 2026" */
+export const fmtBulan = (month: string) => {
+  const s = fBulanTahun.format(d12(`${month}-15`));
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+/** Jarak meter dibulatkan: 41.6 -> "42 m" */
+export const fmtJarak = (m: number) => `${Math.round(m)} m`;

@@ -22,6 +22,7 @@ const userSelect = {
   deviceId: true,
   deviceLabel: true,
   deviceRegisteredAt: true,
+  createdAt: true,
 } as const;
 
 /**

@@ -1,21 +1,134 @@
+import Link from "next/link";
 import { requirePage } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { getSetting } from "@/lib/setting";
-import { fmtHHMM, fmtTanggalPanjang } from "@/lib/format";
+import { getClientIp, isOfficeIp } from "@/lib/office";
+import { isReportLate, isWorkWeekday, todayWIB } from "@/lib/time";
+import { kindOf } from "@/lib/rekap";
+import { attSelect, ringkasanBulanKaryawan } from "@/lib/karyawan";
+import { fmtBulan, fmtHHMM, fmtJam, fmtTanggalPanjang } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { ButtonLink } from "@/components/ui/Button";
+import { cn } from "@/components/ui/cn";
+import { dayLabel, dayTone } from "@/components/DayChip";
+import { AbsenPanel } from "@/components/karyawan/AbsenPanel";
+import { ReportIcon } from "@/components/icons";
 
-// SEMENTARA (fase 3): kerangka beranda. Tombol absen dan isinya dibuat di fase 4.
-export default async function KaryawanPage() {
+// Desain: Ui/KARYAWAN "Beranda karyawan" (PC) dan "Absen karyawan" (HP).
+export default async function KaryawanBeranda() {
   const me = await requirePage("KARYAWAN");
   const setting = await getSetting();
-  const firstName = me.name.split(" ")[0];
+  const now = new Date();
+  const today = todayWIB(now);
+
+  const [att, report, libur, ip] = await Promise.all([
+    db.attendance.findUnique({
+      where: { userId_date: { userId: me.id, date: today } },
+      select: attSelect,
+    }),
+    db.progressReport.findUnique({
+      where: { userId_date: { userId: me.id, date: today } },
+      select: { createdAt: true },
+    }),
+    db.hariLibur.findUnique({ where: { date: today } }),
+    getClientIp(),
+  ]);
+  const [onOffice, bulan] = await Promise.all([
+    isOfficeIp(ip),
+    ringkasanBulanKaryawan(me, today.slice(0, 7), setting.hariKerja, today),
+  ]);
+
+  const workday = isWorkWeekday(today, setting.hariKerja) && !libur;
+  const state = att ? "sudah" : workday ? "belum" : "libur";
+  const row = att ? { date: today, att, kind: kindOf(att, "karyawan") } : null;
+  const statusText = row
+    ? dayLabel(row, setting)
+    : workday
+      ? "Belum absen"
+      : "Libur";
+  const statusColor = row
+    ? { ok: "text-ok-fg", late: "text-late-fg", absent: "text-absent-fg" }[
+        dayTone(row) as "ok" | "late" | "absent"
+      ]
+    : workday
+      ? "text-absent-fg"
+      : "text-muted";
+  const batas = fmtHHMM(setting.batasLaporan);
+
+  const terkunci = Boolean(report) && isReportLate(now, setting.batasLaporan);
+  const laporan = report
+    ? {
+        tone: "ok",
+        sub: `Sudah diisi · ${fmtJam(report.createdAt)}`,
+        cta: terkunci ? "Lihat laporan" : "Lihat / ubah laporan",
+      }
+    : att
+      ? {
+          tone: "late",
+          sub: `Belum diisi · batas ${batas}`,
+          cta: "Isi laporan",
+        }
+      : {
+          tone: "muted",
+          sub: "Absen dulu sebelum mengisi laporan",
+          cta: "Isi laporan",
+        };
+
+  const laporanCard = (workday || att) && (
+    <section className="flex flex-col gap-3 rounded-card bg-card p-4 lg:rounded-[20px] lg:p-6">
+      <div className="flex items-center gap-3">
+        <div
+          className={cn(
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]",
+            laporan.tone === "ok"
+              ? "bg-ok-bg text-ok-fg"
+              : laporan.tone === "late"
+                ? "bg-late-bg text-[#B45309]"
+                : "bg-thead text-muted",
+          )}
+        >
+          <ReportIcon size={20} />
+        </div>
+        <div className="flex-1">
+          <div className="text-sm font-semibold lg:text-[15px]">
+            Laporan hari ini
+          </div>
+          <div
+            className={cn(
+              "text-xs lg:text-[13px]",
+              laporan.tone === "late" ? "text-late-fg" : "text-muted",
+            )}
+          >
+            {laporan.sub}
+          </div>
+        </div>
+        <ButtonLink
+          href="/karyawan/laporan"
+          variant={report ? "outline" : "dark"}
+          className="lg:hidden"
+        >
+          {report ? "Lihat" : "Isi laporan"}
+        </ButtonLink>
+      </div>
+      {/* Dibungkus div: `hidden` tidak bisa digabung dengan `inline-flex` bawaan tombol. */}
+      <div className="hidden lg:block">
+        <ButtonLink
+          href="/karyawan/laporan"
+          variant={report ? "outline" : "dark"}
+          className="w-full text-sm"
+        >
+          {laporan.cta}
+        </ButtonLink>
+      </div>
+    </section>
+  );
 
   return (
     <>
       <PageHeader
-        title={`Halo, ${firstName}`}
-        subtitle={`${fmtTanggalPanjang(new Date())} · Jam masuk ${fmtHHMM(setting.jamMasuk)}`}
+        title={`Halo, ${me.name.split(" ")[0]}`}
+        subtitle={`${fmtTanggalPanjang(now)} · Jam masuk ${fmtHHMM(setting.jamMasuk)}`}
         actions={
           <>
             <UserPill name={me.name} tone="light" />
@@ -23,10 +136,72 @@ export default async function KaryawanPage() {
           </>
         }
       />
-      <Card>
-        <CardHeader title="Beranda" />
-        <p className="text-sm text-muted">Tombol absen dan ringkasan dibuat di fase 4.</p>
-      </Card>
+
+      <div className="flex flex-col gap-[18px] lg:flex-row lg:flex-wrap lg:items-start lg:gap-4">
+        <AbsenPanel
+          state={state}
+          liburKet={libur?.keterangan}
+          officeNetwork={onOffice}
+          radiusM={setting.officeRadiusM}
+          done={
+            att && row
+              ? {
+                  jam: fmtJam(att.checkInAt),
+                  jarakM: att.checkInDistanceM,
+                  statusText,
+                }
+              : undefined
+          }
+        />
+
+        {/* HP: jam masuk + status */}
+        <div className="grid grid-cols-2 gap-3 rounded-card bg-card p-4 lg:hidden">
+          <div>
+            <div className="text-xs text-muted">Jam masuk</div>
+            <div className="mt-1 text-[22px] font-bold tabular-nums">
+              {att ? fmtJam(att.checkInAt) : "--.--"}
+            </div>
+          </div>
+          <div className="border-l border-divider pl-4">
+            <div className="text-xs text-muted">Status</div>
+            <div className={cn("mt-2 text-base font-semibold", statusColor)}>
+              {statusText}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-4 lg:flex-[2_1_300px]">
+          {/* PC: ringkasan bulan ini */}
+          <section className="hidden flex-col gap-3.5 rounded-[20px] bg-card p-6 lg:flex">
+            <h2 className="text-base font-semibold">
+              {fmtBulan(today.slice(0, 7))}
+            </h2>
+            <div className="grid grid-cols-3 gap-2.5">
+              {[
+                { n: bulan.tepat, label: "Tepat waktu", bg: "bg-[#F1F8F6]" },
+                { n: bulan.telat, label: "Telat", bg: "bg-[#FFF8E6]" },
+                {
+                  n: bulan.tidakHadir,
+                  label: "Tidak hadir",
+                  bg: "bg-[#FFF1F2]",
+                },
+              ].map((t) => (
+                <div key={t.label} className={cn("rounded-[14px] p-3.5", t.bg)}>
+                  <div className="text-2xl font-bold">{t.n}</div>
+                  <div className="text-xs text-body">{t.label}</div>
+                </div>
+              ))}
+            </div>
+            <Link
+              href="/karyawan/riwayat"
+              className="text-[13px] font-semibold text-primary hover:text-primary-hover"
+            >
+              Lihat riwayat lengkap
+            </Link>
+          </section>
+          {laporanCard}
+        </div>
+      </div>
     </>
   );
 }

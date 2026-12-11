@@ -88,6 +88,15 @@ model OfficeIp {
   lastUsedAt DateTime? @db.Timestamptz // diisi setiap absen berhasil dari IP ini
 }
 
+/// Hari libur / tanggal merah. Tidak dihitung hari kerja (tidak ada "tidak hadir"),
+/// dan absen di tanggal ini ditolak. Dikelola boss di halaman Pengaturan.
+model HariLibur {
+  id         String   @id @default(cuid())
+  date       String   @unique // "YYYY-MM-DD" versi WIB
+  keterangan String
+  createdAt  DateTime @default(now()) @db.Timestamptz
+}
+
 /// Satu baris saja (id = 1). Diubah boss lewat Pengaturan dan Jaringan & Lokasi.
 /// Nilai awal diambil dari .env saat seed.
 model Setting {

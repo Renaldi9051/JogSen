@@ -162,3 +162,30 @@ export const WarningIcon = (p: P) => (
     <path d="M12 3l9 16H3zM12 10v4M12 17h.01" />
   </Svg>
 );
+
+export const MapPinIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" />
+    <circle cx="12" cy="9" r="2.5" />
+  </Svg>
+);
+
+export const ChevronRightIcon = (p: P) => (
+  <Svg size={16} {...p}>
+    <path d="M9 6l6 6-6 6" />
+  </Svg>
+);
+
+export const DeviceIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="6" y="2" width="12" height="20" rx="2.5" />
+    <path d="M11 18h2" />
+  </Svg>
+);
+
+export const KeyIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="8" cy="15" r="4" />
+    <path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2" />
+  </Svg>
+);

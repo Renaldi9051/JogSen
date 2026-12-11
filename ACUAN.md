@@ -697,14 +697,33 @@ Bisa diubah boss lewat halaman Pengaturan dan Jaringan & Lokasi. Nilai di `.env`
 
 ### Laporan progress
 
-- Satu laporan per hari: `@@unique([userId, date])`. Karyawan masih bisa mengedit laporan hari itu.
-- Lewat `batasLaporan` tetap diterima, tetapi ditandai terlambat (`ProgressReport.isLate`). Sisi boss menampilkan chip "Terlambat".
+- Satu laporan per hari: `@@unique([userId, date])`.
+- **Edit hanya sampai batas jam** (`Setting.batasLaporan`, batasnya sendiri masih boleh). Setelah lewat batas, laporan yang sudah dikirim **terkunci**: form jadi hanya-baca dan server menolak update dengan pesan "Laporan sudah terkunci karena lewat batas HH.mm.".
+- **Belum pernah kirim** sampai lewat batas: masih boleh kirim, tetapi ditandai terlambat (`ProgressReport.isLate = true`). Sisi boss menampilkan chip "Terlambat". Karena edit hanya bisa sebelum batas, `isLate` ditentukan sekali saat laporan pertama dikirim.
 - Laporan hanya bisa diisi kalau karyawan sudah absen hari itu. Kalau belum, form dinonaktifkan dengan pesan "Absen dulu sebelum mengisi laporan".
 - Kalau `laporanWajib` false, daftar "Belum mengisi" disembunyikan.
 
 ### Peta lokasi kantor
 
 Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke koordinat kantor. Tidak pakai Leaflet.
+
+### Hari kerja dan hari libur
+
+- Model `HariLibur`: `date` unik (`"YYYY-MM-DD"` WIB) + `keterangan`. UI kelola hari libur ada di halaman Pengaturan boss (fase 5).
+- **Hari kerja** = hari dalam seminggu ada di `Setting.hariKerja` **dan** tanggalnya tidak ada di `HariLibur`. Logikanya ada di `isWorkDay()` / `workDaysBetween()` di `lib/workday.ts`.
+- Hari libur tidak dihitung sebagai hari kerja di rekap, jadi tidak ada yang tercatat "tidak hadir" di tanggal merah.
+- **Absen di luar hari kerja** (akhir pekan atau hari libur) **ditolak** dengan pesan "Hari ini bukan hari kerja".
+- **Hari ini di rekap**: hari ini baru dihitung sebagai hari kerja (penyebut persentase kehadiran) kalau karyawan **sudah absen**. Kalau belum, hari ini tampil "Belum absen" dan tidak dihitung "Tidak hadir", supaya persentase tidak turun sejak pagi. Hari sebelum akun dibuat juga tidak dihitung.
+- Perhitungan ini hanya ada di **satu fungsi**, `summarize()` di `lib/rekap.ts` (dengan `workDaysBetween()` dari `lib/workday.ts`). Riwayat karyawan dan rekap boss memakai fungsi yang **sama**, jangan dihitung ulang terpisah.
+
+### Input jam
+
+- Semua input jam (jam masuk, batas laporan) memakai teks `HH:mm`, bukan `type="time"`, supaya selalu 24 jam. Wajib `00:00` sampai `23:59`.
+- Divalidasi di browser (`TimeInput`, pattern) **dan** di server (`isValidHHMM`).
+
+### Data uji development
+
+- `npm run seed:dev`: seed utama + 2 karyawan uji (`rina@kantor.test`, `dimas@kantor.test`, password `Karyawan123`) + `127.0.0.1` dan `::1` di `OfficeIp`. Menolak jalan kalau `NODE_ENV=production`.
 
 ### Catatan terbuka
 

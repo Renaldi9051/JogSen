@@ -92,6 +92,36 @@ export async function gantiPasswordAwal(_prev: FormState, formData: FormData): P
   redirect(homeFor(me.role));
 }
 
+export type GantiPasswordState = { ok?: boolean; error?: string } | undefined;
+
+/** Ganti password dari halaman Akun (karyawan) / Pengaturan (boss): wajib password lama. */
+export async function gantiPassword(_prev: GantiPasswordState, formData: FormData): Promise<GantiPasswordState> {
+  const me = await getSession();
+  if (!me || me.mustChangePassword) return { error: "Tidak diizinkan" };
+
+  const old = String(formData.get("old") ?? "");
+  const pw = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  if (!old) return { error: "Password lama wajib diisi" };
+
+  // Rate limit yang sama dengan login: menebak password lama = menebak password.
+  const ip = await getClientIp();
+  const waitMin = loginBlockedFor(me.email, ip);
+  if (waitMin) return { error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${waitMin} menit.` };
+  recordLoginFailure(me.email, ip);
+
+  const current = await db.user.findUniqueOrThrow({ where: { id: me.id }, select: { passwordHash: true } });
+  if (!(await bcrypt.compare(old, current.passwordHash))) return { error: "Password lama salah" };
+  clearLoginFailures(me.email, ip);
+
+  const err = validateNewPassword(pw, confirm);
+  if (err) return { error: err };
+  if (pw === old) return { error: "Password baru harus berbeda dari password lama" };
+
+  await db.user.update({ where: { id: me.id }, data: { passwordHash: await hashPassword(pw) } });
+  return { ok: true };
+}
+
 export async function logout() {
   await destroySession();
   redirect("/login");
