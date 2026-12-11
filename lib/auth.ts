@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getIronSession } from "iron-session";
@@ -27,8 +28,9 @@ const userSelect = {
  * User yang sedang login, dibaca ulang dari DB setiap kali dipanggil.
  * Null kalau belum login, akun dinonaktifkan, atau (karyawan) cookie
  * perangkat tidak cocok lagi dengan perangkat terkunci (mis. setelah reset perangkat).
+ * Di-`cache` per request supaya layout + halaman cukup sekali query.
  */
-export async function getSession() {
+export const getSession = cache(async function getSession() {
   const session = await ironSession();
   if (!session.userId) return null;
 
@@ -40,7 +42,7 @@ export async function getSession() {
     if (!user.deviceId || user.deviceId !== deviceId) return null;
   }
   return user;
-}
+});
 
 export type SessionUser = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 

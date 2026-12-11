@@ -5,7 +5,7 @@ Sistem absensi + laporan progress karyawan kantor (web internal). Next.js 16 (Ap
 ## Wajib
 
 - **Baca `ACUAN.md` sebelum mengubah kode**, terutama **bagian 15 (Keputusan Tambahan)**, yang mengalahkan bagian sebelumnya kalau bertentangan. Jangan menambah fitur di luar ACUAN.
-- Desain UI ada di `Ui/` (hanya referensi, jangan diubah atau dihapus).
+- Desain UI ada di `Ui/` (hanya referensi lokal, jangan diubah atau dihapus, dan jangan di-commit: sudah di `.gitignore`).
 - Kalau ada yang bertentangan atau tidak jelas, tanya dulu, jangan menebak.
 - Kerjakan per fase. Setelah tiap fase: jalankan lint + build, rangkum file yang dibuat/diubah, lalu **berhenti dan tunggu** sampai disuruh lanjut.
 

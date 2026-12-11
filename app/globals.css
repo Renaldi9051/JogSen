@@ -9,13 +9,20 @@
   --color-primary: #0f766e;
   --color-primary-hover: #0b5a54;
   --color-ink: #1c2b2a;
+  --color-ink-hover: #2a3d3b;
   --color-muted: #56656a;
+  --color-body: #3f4d52; /* teks keterangan di kartu */
+  --color-placeholder: #8a9a99;
   --color-outer: #e9eeec; /* background luar (PC) */
   --color-container: #f7f9f8;
   --color-mobile: #f4f7f6; /* background layar HP */
   --color-card: #ffffff;
   --color-line: #dce3e0;
   --color-line-soft: #e7ecea;
+  --color-divider: #eef2f1; /* garis pemisah di dalam kartu, track progress */
+  --color-thead: #f3f6f5;
+  --color-panel: #f1f5f4; /* kartu kecil di sidebar */
+  --color-avatar: #e3efec;
 
   /* Chip status: bg / teks */
   --color-ok-bg: #ddf1ec;
@@ -26,6 +33,14 @@
   --color-check-fg: #5b21b6;
   --color-absent-bg: #ffe4e6;
   --color-absent-fg: #9f1239;
+  /* Status akun (desain Kelola Karyawan) */
+  --color-active-bg: #dcfce7;
+  --color-active-fg: #166534;
+  --color-inactive-bg: #e8ecef;
+  --color-inactive-fg: #475569;
+  --color-danger: #be123c;
+  --color-danger-line: #fbd0d6;
+  --color-success: #15803d;
 
   --radius-card: 18px;
   --radius-control: 12px;
@@ -33,4 +48,20 @@
 
 body {
   @apply bg-mobile text-ink font-sans;
+}
+
+@layer components {
+  /* Tabel data (desain: class "t") */
+  .t {
+    @apply w-full border-separate border-spacing-0 overflow-clip rounded-control;
+  }
+  .t th {
+    @apply bg-thead px-3 py-2.5 text-left text-xs font-semibold text-muted;
+  }
+  .t td {
+    @apply border-b border-line-soft p-3 align-middle text-sm;
+  }
+  .t tbody tr:last-child td {
+    @apply border-b-0;
+  }
 }

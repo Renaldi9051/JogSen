@@ -1,0 +1,20 @@
+import type { ReactNode } from "react";
+
+/**
+ * Kerangka halaman setelah login.
+ * - PC (>= 1024px): latar luar #E9EEEC, container #F7F9F8 radius 24px, sidebar kiri.
+ * - HP: latar #F4F7F6, bottom tab bar tetap di bawah.
+ */
+export function AppShell({ sidebar, tabBar, children }: { sidebar: ReactNode; tabBar: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-1 bg-mobile lg:bg-outer lg:p-6">
+      <div className="flex w-full flex-1 lg:mx-auto lg:max-w-[1392px] lg:gap-4 lg:rounded-[24px] lg:bg-container lg:p-4">
+        <div className="hidden w-[248px] shrink-0 lg:block">
+          <div className="sticky top-10 h-[calc(100dvh-80px)] min-h-[560px]">{sidebar}</div>
+        </div>
+        <main className="flex min-w-0 flex-1 flex-col gap-4 px-5 pt-6 pb-28 lg:p-0">{children}</main>
+      </div>
+      {tabBar}
+    </div>
+  );
+}
