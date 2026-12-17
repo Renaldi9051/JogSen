@@ -28,12 +28,12 @@ export default function LoginPage() {
             <div className="text-xl font-bold">Absensi</div>
           </div>
           <div className="flex max-w-[460px] flex-col gap-4">
-            <p className="text-[44px] leading-[1.1] font-bold">Absen sekali klik dari WiFi kantor.</p>
+            <p className="text-[44px] leading-[1.1] font-bold">Absen sekali klik dari kantor.</p>
             <p className="text-base leading-relaxed opacity-90">
               Catat kehadiran dan laporan progress harian di satu tempat. Akun dibuat oleh boss.
             </p>
           </div>
-          <p className="text-[13px] opacity-80">Pastikan terhubung ke WiFi kantor dan izinkan akses lokasi saat absen.</p>
+          <p className="text-[13px] opacity-80">Absen dicek dari lokasi. Izinkan akses lokasi di browser saat absen.</p>
         </section>
 
         {/* Form */}

@@ -49,8 +49,6 @@ async function main() {
       id: 1,
       jamMasuk: requireHHMM("JAM_MASUK"),
       toleransiMenit: requireNumber("TOLERANSI_MENIT"),
-      officeLat: requireNumber("OFFICE_LAT"),
-      officeLng: requireNumber("OFFICE_LNG"),
       officeRadiusM: requireNumber("OFFICE_RADIUS_M"),
       // hariKerja, laporanWajib, batasLaporan memakai default di schema
     },
@@ -59,7 +57,7 @@ async function main() {
   console.log(`Boss: ${boss.email}`);
   console.log(
     `Setting: jam masuk ${setting.jamMasuk} +${setting.toleransiMenit} menit, ` +
-      `kantor ${setting.officeLat}, ${setting.officeLng} (radius ${setting.officeRadiusM} m)`,
+      `radius kantor ${setting.officeRadiusM} m (titik kantor dikunci di lib/office.ts)`,
   );
 }
 

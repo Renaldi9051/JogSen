@@ -54,7 +54,7 @@ DEV_ALLOWED_ORIGINS=*.trycloudflare.com,*.ngrok-free.app
 ```
 
 Catatan:
-- Lewat tunnel, IP yang terbaca server adalah IP publik HP/jaringanmu. Supaya cek IP kantor lolos saat uji, login sebagai boss dari jaringan yang sama lalu tekan "Jadikan IP ini IP kantor".
+- Absen hanya dicek dari lokasi (titik kantor di `lib/office.ts` + radius). Kalau menguji dari luar kantor, absen akan ditolak "di luar area kantor"; itu perilaku yang benar.
 - Akun karyawan terkunci ke satu perangkat (cookie `device_id`). Domain tunnel yang berbeda berarti cookie berbeda, jadi perangkat bisa dianggap baru: reset perangkat dari akun boss kalau perlu.
 
 ## Deploy

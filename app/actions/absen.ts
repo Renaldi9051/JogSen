@@ -3,11 +3,12 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getClientIp, isOfficeIp } from "@/lib/office";
+import { OFFICE_LOCATION } from "@/lib/office";
 import { distanceM, isValidSamples, MAX_ACCURACY_M, suspiciousReasons } from "@/lib/geo";
 import { getSetting } from "@/lib/setting";
 import { isLate, todayWIB } from "@/lib/time";
 import { isWorkDay } from "@/lib/workday";
+import { isTidakMasuk } from "@/lib/rekap";
 
 export type AbsenResult = { ok: boolean; msg: string };
 
@@ -15,8 +16,8 @@ const SUDAH = "Kamu sudah absen hari ini";
 
 /**
  * Absen masuk (ACUAN bagian 4 + 15). Semua cek di server:
- * role & akun (getSession: aktif + perangkat), hari kerja, belum absen,
- * IP kantor, akurasi GPS, jarak. Pola fake GPS hanya mengisi flags.
+ * role & akun (getSession: aktif + perangkat), hari kerja, belum absen / izin,
+ * akurasi GPS, jarak. Tanpa cek IP/WiFi (dihapus 16 Des 2026, ACUAN bagian 15). Pola fake GPS hanya mengisi flags.
  * Waktu = waktu server (WIB). Balasan TIDAK pernah berisi flags/reviewStatus.
  */
 export async function absen(samples: unknown): Promise<AbsenResult> {
@@ -35,21 +36,22 @@ export async function absen(samples: unknown): Promise<AbsenResult> {
   const exists = await db.attendance.findUnique({ where: { userId_date: { userId: user.id, date } }, select: { id: true } });
   if (exists) return { ok: false, msg: SUDAH };
 
-  // 3. IP kantor
-  const ip = await getClientIp();
-  if (!(await isOfficeIp(ip))) return { ok: false, msg: "Kamu harus konek WiFi kantor. Absen hanya bisa dari jaringan kantor." };
+  // 2b. Sudah izin / sakit hari ini? Setelah izin tidak bisa absen (ACUAN bagian 15).
+  //     Izin telat tetap absen; statusnya jadi "Izin telat" di rekap (lib/rekap.ts).
+  const izin = await db.izin.findUnique({ where: { userId_date: { userId: user.id, date } }, select: { jenis: true } });
+  if (izin && isTidakMasuk(izin)) return { ok: false, msg: `Kamu sudah tercatat ${izin.jenis === "SAKIT" ? "sakit" : "izin"} hari ini, tidak bisa absen` };
 
-  // 4. Sampel dengan akurasi terbaik
+  // 3. Sampel dengan akurasi terbaik
   const best = samples.reduce((a, b) => (b.accuracy < a.accuracy ? b : a));
   if (best.accuracy > MAX_ACCURACY_M)
     return { ok: false, msg: `Sinyal lokasi kurang akurat (±${Math.round(best.accuracy)} m). Coba lagi di dekat jendela atau di luar ruangan.` };
 
-  // 5. Jarak ke kantor
-  const dist = distanceM(best.lat, best.lng, setting.officeLat, setting.officeLng);
+  // 4. Jarak ke kantor
+  const dist = distanceM(best.lat, best.lng, OFFICE_LOCATION.lat, OFFICE_LOCATION.lng);
   if (dist > setting.officeRadiusM)
     return { ok: false, msg: `Kamu di luar area kantor (${Math.round(dist)} m dari kantor, maks. ${setting.officeRadiusM} m).` };
 
-  // 6. Pola fake GPS: tidak menolak, hanya ditandai untuk dicek boss
+  // 5. Pola fake GPS: tidak menolak, hanya ditandai untuk dicek boss
   const last = await db.attendance.findFirst({
     where: { userId: user.id },
     orderBy: { checkInAt: "desc" },
@@ -57,14 +59,13 @@ export async function absen(samples: unknown): Promise<AbsenResult> {
   });
   const flags = suspiciousReasons(samples, last ? { lat: last.checkInLat, lng: last.checkInLng } : undefined);
 
-  // 7. Simpan
+  // 6. Simpan
   try {
     await db.attendance.create({
       data: {
         userId: user.id,
         date,
         checkInAt: now,
-        checkInIp: ip,
         checkInLat: best.lat,
         checkInLng: best.lng,
         checkInAccuracyM: best.accuracy,
@@ -80,7 +81,6 @@ export async function absen(samples: unknown): Promise<AbsenResult> {
     throw e;
   }
 
-  await db.officeIp.update({ where: { ip }, data: { lastUsedAt: now } });
   revalidatePath("/karyawan", "layout");
   return { ok: true, msg: "Absen tercatat" };
 }
