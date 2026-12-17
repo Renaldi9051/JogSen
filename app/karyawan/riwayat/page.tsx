@@ -12,11 +12,12 @@ import {
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Table } from "@/components/ui/Table";
-import { DayChip } from "@/components/DayChip";
+import { DayChip, IzinNote } from "@/components/DayChip";
 import { MonthSelect } from "@/components/MonthSelect";
 
 // Desain: Ui/KARYAWAN "Riwayat absen" (PC) dan "Riwayat absen (HP)".
-// Karyawan tidak melihat flags/reviewStatus: status hanya Tepat waktu / Telat / Tidak hadir.
+// Karyawan tidak melihat flags/reviewStatus: status hanya Tepat waktu / Telat / Tidak hadir
+// (+ Sakit / Izin yang diajukan sendiri, ACUAN bagian 15).
 export default async function RiwayatPage({
   searchParams,
 }: PageProps<"/karyawan/riwayat">) {
@@ -50,11 +51,13 @@ export default async function RiwayatPage({
       />
 
       {/* HP: ringkasan */}
-      <div className="grid grid-cols-3 gap-2 rounded-card bg-primary p-4 text-center text-white lg:hidden">
+      <div className="grid grid-cols-5 gap-1.5 rounded-card bg-primary p-4 text-center text-white lg:hidden">
         {[
           { n: s.tepat, label: "Tepat waktu" },
           { n: s.telat, label: "Telat" },
+          { n: s.izinTelat, label: "Izin telat" },
           { n: s.tidakHadir, label: "Tidak hadir" },
+          { n: s.sakit + s.izin, label: "Sakit / izin" },
         ].map((t) => (
           <div key={t.label}>
             <div className="text-[22px] font-bold">{t.n}</div>
@@ -64,7 +67,7 @@ export default async function RiwayatPage({
       </div>
 
       {/* PC: ringkasan */}
-      <div className="hidden grid-cols-4 gap-3 lg:grid">
+      <div className="hidden grid-cols-6 gap-3 lg:grid">
         {[
           {
             label: "Kehadiran",
@@ -73,11 +76,13 @@ export default async function RiwayatPage({
           },
           { label: "Tepat waktu", value: s.tepat, color: "" },
           { label: "Telat", value: s.telat, color: "text-late-fg" },
+          { label: "Izin telat", value: s.izinTelat, color: "text-izintelat-fg" },
           {
             label: "Tidak hadir",
             value: s.tidakHadir,
             color: "text-absent-fg",
           },
+          { label: "Sakit / izin", value: s.sakit + s.izin, color: "text-izin-fg" },
         ].map((t) => (
           <div key={t.label} className="rounded-card bg-card p-[18px]">
             <div className="text-[13px] text-muted">{t.label}</div>
@@ -111,14 +116,16 @@ export default async function RiwayatPage({
                     {fmtHariPendek(r.date)}
                   </div>
                 </div>
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <div className="text-sm font-semibold tabular-nums">
                     {r.att ? fmtJam(r.att.checkInAt) : "-"}
                   </div>
-                  <div className="text-xs text-muted">
+                  <div className="line-clamp-2 text-xs break-words text-muted">
                     {r.att
-                      ? `${fmtJarak(r.att.checkInDistanceM)} dari kantor`
-                      : r.kind === "belumAbsen"
+                      ? `${fmtJarak(r.att.checkInDistanceM)} dari kantor${r.izin ? ` · ${r.izin.alasan}` : ""}`
+                      : r.izin
+                        ? r.izin.alasan
+                        : r.kind === "belumAbsen"
                         ? "Belum absen hari ini"
                         : "Tidak ada data absen"}
                   </div>
@@ -149,7 +156,10 @@ export default async function RiwayatPage({
                       </td>
                       <td>{r.att ? fmtJarak(r.att.checkInDistanceM) : "-"}</td>
                       <td>
-                        <DayChip row={r} setting={setting} />
+                        <div className="flex flex-col items-start gap-1.5">
+                          <DayChip row={r} setting={setting} />
+                          {r.izin && <IzinNote alasan={r.izin.alasan} />}
+                        </div>
                       </td>
                     </tr>
                   ))}

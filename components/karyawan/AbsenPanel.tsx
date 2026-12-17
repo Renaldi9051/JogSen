@@ -2,14 +2,17 @@
 import { useState, useTransition } from "react";
 import { absen } from "@/app/actions/absen";
 import { LocationError, sampleLocation, type LocationErrorCode } from "@/lib/sampleLocation";
-import { CheckIcon, ClockIcon, InfoIcon, MapPinIcon, WarningIcon, WifiIcon } from "@/components/icons";
+import { CheckIcon, ClockIcon, InfoIcon, MapPinIcon, WarningIcon } from "@/components/icons";
 import { cn } from "@/components/ui/cn";
 
 export type AbsenPanelProps = {
-  /** belum: bisa absen; sudah: tercatat hari ini; libur: bukan hari kerja */
-  state: "belum" | "sudah" | "libur";
+  /** belum: bisa absen; sudah: tercatat hari ini; izin: sakit/izin hari ini; libur: bukan hari kerja */
+  state: "belum" | "sudah" | "izin" | "libur";
   liburKet?: string;
-  officeNetwork: boolean;
+  /** Diisi kalau state "izin". */
+  izin?: { jenis: "Sakit" | "Izin"; alasan: string };
+  /** Alasan izin telat hari ini (state "belum"): tetap harus absen. */
+  izinTelat?: string;
   radiusM: number;
   /** Diisi kalau sudah absen (tanpa flags/reviewStatus). */
   done?: { jam: string; jarakM: number; statusText: string };
@@ -25,8 +28,11 @@ const LOCATION_MSG: Record<LocationErrorCode, string> = {
 
 type Phase = "idle" | "locating" | "sending";
 
-/** Tombol absen + status jaringan/lokasi. Layout HP dan PC sesuai desain Ui/KARYAWAN. */
-export function AbsenPanel({ state, liburKet, officeNetwork, radiusM, done }: AbsenPanelProps) {
+/**
+ * Tombol absen + status lokasi. Layout HP dan PC sesuai desain Ui/KARYAWAN, tanpa
+ * baris WiFi kantor (cek IP dihapus 16 Des 2026, ACUAN bagian 15).
+ */
+export function AbsenPanel({ state, liburKet, izin, izinTelat, radiusM, done }: AbsenPanelProps) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
   const [, startTransition] = useTransition();
@@ -67,7 +73,17 @@ export function AbsenPanel({ state, liburKet, officeNetwork, radiusM, done }: Ab
           headline: `Absen tercatat pukul ${done?.jam ?? ""}`,
           msg: `Status: ${done?.statusText.toLowerCase() ?? ""}. Jangan lupa isi laporan progress sebelum pulang.`,
         }
-      : state === "libur"
+      : state === "izin"
+        ? {
+            label: izin?.jenis ?? "Izin",
+            sub: "Tercatat hari ini",
+            headline: `Kamu tercatat ${izin?.jenis.toLowerCase() ?? "izin"} hari ini`,
+            msg:
+              izin?.jenis === "Izin"
+                ? `Alasan: ${izin.alasan}. Tidak perlu absen hari ini, tetapi tetap wajib mengisi laporan progress.`
+                : `Alasan: ${izin?.alasan ?? "-"}. Tidak perlu absen dan mengisi laporan hari ini.`,
+          }
+        : state === "libur"
         ? {
             label: "Libur",
             sub: "Bukan hari kerja",
@@ -78,16 +94,15 @@ export function AbsenPanel({ state, liburKet, officeNetwork, radiusM, done }: Ab
             label: phase === "locating" ? "Mencari lokasi" : phase === "sending" ? "Memproses" : "Absen",
             sub: phase === "locating" ? "±6 detik, tunggu ya" : phase === "sending" ? "Sebentar..." : "Klik untuk absen",
             headline: "Kamu belum absen hari ini",
-            msg: "Pastikan terhubung ke WiFi kantor dan izin lokasi di browser aktif.",
+            msg: izinTelat
+              ? `Izin telat tercatat (alasan: ${izinTelat}). Tetap absen begitu tiba di kantor, lalu isi laporan.`
+              : "Pastikan kamu sudah di kantor dan izin lokasi di browser aktif.",
           };
 
   const active = state === "belum";
   const ringBg = active ? "bg-[#D6ECE7]" : "bg-[#E3E8E7]";
   const btnBg = active ? "bg-primary enabled:hover:bg-primary-hover" : "bg-placeholder";
 
-  const network = officeNetwork
-    ? { ok: true, title: "WiFi kantor terdeteksi", sub: "Jaringan sesuai" }
-    : { ok: false, title: "Belum terhubung WiFi kantor", sub: "Sambungkan ke WiFi kantor untuk absen" };
   const location = done
     ? { ok: true, title: `${Math.round(done.jarakM)} m dari kantor`, sub: `Masih dalam radius ${radiusM} m`, pc: `${Math.round(done.jarakM)} m dari kantor (maks. ${radiusM} m)` }
     : { ok: null, title: "Lokasi dicek saat absen", sub: `Radius maks. ${radiusM} m dari kantor`, pc: `Lokasi dicek saat absen (maks. ${radiusM} m)` };
@@ -106,7 +121,7 @@ export function AbsenPanel({ state, liburKet, officeNetwork, radiusM, done }: Ab
           busy && "animate-pulse",
         )}
       >
-        {state === "sudah" ? <CheckIcon size={34} /> : <ClockIcon size={34} />}
+        {state === "sudah" || state === "izin" ? <CheckIcon size={34} /> : <ClockIcon size={34} />}
         <span className={cn("font-bold", size === "hp" ? "text-xl" : "text-[22px]")}>{v.label}</span>
         <span className="text-xs opacity-90">{v.sub}</span>
       </button>
@@ -143,15 +158,6 @@ export function AbsenPanel({ state, liburKet, officeNetwork, radiusM, done }: Ab
       <div className="flex flex-col gap-[18px] lg:hidden">
         <div className="flex flex-col gap-3 rounded-card bg-card p-4">
           <div className="flex items-center gap-3">
-            {statusIcon(network.ok, <WifiIcon />, "hp")}
-            <div className="flex-1">
-              <div className="text-sm font-semibold">{network.title}</div>
-              <div className="text-xs text-muted">{network.sub}</div>
-            </div>
-            {trailing(network.ok)}
-          </div>
-          <div className="h-px bg-divider" />
-          <div className="flex items-center gap-3">
             {statusIcon(location.ok, <MapPinIcon />, "hp")}
             <div className="flex-1">
               <div className="text-sm font-semibold">{location.title}</div>
@@ -175,16 +181,11 @@ export function AbsenPanel({ state, liburKet, officeNetwork, radiusM, done }: Ab
         <div className="flex min-w-60 flex-1 flex-col gap-3.5">
           <h2 className="text-lg font-bold">{v.headline}</h2>
           <p className="text-sm leading-normal text-body" aria-live="polite">{v.msg}</p>
-          {[
-            { ok: network.ok, icon: <WifiIcon />, text: network.title },
-            { ok: location.ok, icon: <MapPinIcon />, text: location.pc },
-          ].map((r) => (
-            <div key={r.text} className={cn("flex items-center gap-3 rounded-control px-3.5 py-3", r.ok === false ? "bg-late-bg/60" : "bg-[#F3FAF5]")}>
-              {statusIcon(r.ok, r.icon, "pc")}
-              <span className="flex-1 text-sm font-medium">{r.text}</span>
-              {trailing(r.ok)}
-            </div>
-          ))}
+          <div className="flex items-center gap-3 rounded-control bg-[#F3FAF5] px-3.5 py-3">
+            {statusIcon(location.ok, <MapPinIcon />, "pc")}
+            <span className="flex-1 text-sm font-medium">{location.pc}</span>
+            {trailing(location.ok)}
+          </div>
           {errorBox}
         </div>
       </section>

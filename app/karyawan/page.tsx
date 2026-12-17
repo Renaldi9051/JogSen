@@ -2,9 +2,8 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/setting";
-import { getClientIp, isOfficeIp } from "@/lib/office";
-import { isReportLate, isWorkWeekday, todayWIB } from "@/lib/time";
-import { kindOf } from "@/lib/rekap";
+import { isReportLate, isWorkWeekday, sebelumJamMasuk, todayWIB } from "@/lib/time";
+import { bisaLaporan, isTidakMasuk, kindOf } from "@/lib/rekap";
 import { attSelect, ringkasanBulanKaryawan } from "@/lib/karyawan";
 import { fmtBulan, fmtHHMM, fmtJam, fmtTanggalPanjang } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -13,6 +12,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
 import { dayLabel, dayTone } from "@/components/DayChip";
 import { AbsenPanel } from "@/components/karyawan/AbsenPanel";
+import { IzinForm } from "@/components/karyawan/IzinForm";
 import { ReportIcon } from "@/components/icons";
 
 // Desain: Ui/KARYAWAN "Beranda karyawan" (PC) dan "Absen karyawan" (HP).
@@ -22,38 +22,50 @@ export default async function KaryawanBeranda() {
   const now = new Date();
   const today = todayWIB(now);
 
-  const [att, report, libur, ip] = await Promise.all([
+  const [att, izin, report, libur, bulan] = await Promise.all([
     db.attendance.findUnique({
       where: { userId_date: { userId: me.id, date: today } },
       select: attSelect,
+    }),
+    db.izin.findUnique({
+      where: { userId_date: { userId: me.id, date: today } },
+      select: { jenis: true, alasan: true },
     }),
     db.progressReport.findUnique({
       where: { userId_date: { userId: me.id, date: today } },
       select: { createdAt: true },
     }),
     db.hariLibur.findUnique({ where: { date: today } }),
-    getClientIp(),
-  ]);
-  const [onOffice, bulan] = await Promise.all([
-    isOfficeIp(ip),
     ringkasanBulanKaryawan(me, today.slice(0, 7), setting.hariKerja, today),
   ]);
 
   const workday = isWorkWeekday(today, setting.hariKerja) && !libur;
-  const state = att ? "sudah" : workday ? "belum" : "libur";
-  const row = att ? { date: today, att, kind: kindOf(att, "karyawan") } : null;
+  // Sakit/izin = tidak masuk. Izin telat tetap absen + laporan (ACUAN bagian 15).
+  const tidakMasuk = isTidakMasuk(izin);
+  const izinTelat = izin?.jenis === "TELAT" ? izin : null;
+  const state = att ? "sudah" : tidakMasuk ? "izin" : workday ? "belum" : "libur";
+  const izinJenis = izin?.jenis === "SAKIT" ? "Sakit" : "Izin";
+  const row = att ? { date: today, att, kind: kindOf(att, "karyawan", izin ?? undefined) } : null;
   const statusText = row
     ? dayLabel(row, setting)
-    : workday
-      ? "Belum absen"
-      : "Libur";
+    : tidakMasuk
+      ? izinJenis
+      : workday
+        ? izinTelat
+          ? "Izin telat"
+          : "Belum absen"
+        : "Libur";
   const statusColor = row
-    ? { ok: "text-ok-fg", late: "text-late-fg", absent: "text-absent-fg" }[
-        dayTone(row) as "ok" | "late" | "absent"
+    ? { ok: "text-ok-fg", late: "text-late-fg", izinTelat: "text-izintelat-fg", absent: "text-absent-fg" }[
+        dayTone(row) as "ok" | "late" | "izinTelat" | "absent"
       ]
-    : workday
-      ? "text-absent-fg"
-      : "text-muted";
+    : tidakMasuk
+      ? "text-izin-fg"
+      : workday
+        ? izinTelat
+          ? "text-izintelat-fg"
+          : "text-absent-fg"
+        : "text-muted";
   const batas = fmtHHMM(setting.batasLaporan);
 
   const terkunci = Boolean(report) && isReportLate(now, setting.batasLaporan);
@@ -63,7 +75,7 @@ export default async function KaryawanBeranda() {
         sub: `Sudah diisi · ${fmtJam(report.createdAt)}`,
         cta: terkunci ? "Lihat laporan" : "Lihat / ubah laporan",
       }
-    : att
+    : bisaLaporan(Boolean(att), izin)
       ? {
           tone: "late",
           sub: `Belum diisi · batas ${batas}`,
@@ -75,7 +87,8 @@ export default async function KaryawanBeranda() {
           cta: "Isi laporan",
         };
 
-  const laporanCard = (workday || att) && (
+  // Sakit tidak perlu laporan; izin tetap wajib (ACUAN bagian 15).
+  const laporanCard = (workday || att) && izin?.jenis !== "SAKIT" && (
     <section className="flex flex-col gap-3 rounded-card bg-card p-4 lg:rounded-[20px] lg:p-6">
       <div className="flex items-center gap-3">
         <div
@@ -141,7 +154,8 @@ export default async function KaryawanBeranda() {
         <AbsenPanel
           state={state}
           liburKet={libur?.keterangan}
-          officeNetwork={onOffice}
+          izin={izin && tidakMasuk ? { jenis: izinJenis, alasan: izin.alasan } : undefined}
+          izinTelat={izinTelat?.alasan}
           radiusM={setting.officeRadiusM}
           done={
             att && row
@@ -176,14 +190,20 @@ export default async function KaryawanBeranda() {
             <h2 className="text-base font-semibold">
               {fmtBulan(today.slice(0, 7))}
             </h2>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-3 gap-2.5 xl:grid-cols-5">
               {[
                 { n: bulan.tepat, label: "Tepat waktu", bg: "bg-[#F1F8F6]" },
                 { n: bulan.telat, label: "Telat", bg: "bg-[#FFF8E6]" },
+                { n: bulan.izinTelat, label: "Izin telat", bg: "bg-[#F7FEE7]" },
                 {
                   n: bulan.tidakHadir,
                   label: "Tidak hadir",
                   bg: "bg-[#FFF1F2]",
+                },
+                {
+                  n: bulan.sakit + bulan.izin,
+                  label: "Sakit / izin",
+                  bg: "bg-[#F0F9FF]",
                 },
               ].map((t) => (
                 <div key={t.label} className={cn("rounded-[14px] p-3.5", t.bg)}>
@@ -200,6 +220,7 @@ export default async function KaryawanBeranda() {
             </Link>
           </section>
           {laporanCard}
+          {state === "belum" && !izin && <IzinForm bolehTelat={sebelumJamMasuk(now, setting.jamMasuk)} jamMasuk={fmtHHMM(setting.jamMasuk)} />}
         </div>
       </div>
     </>
