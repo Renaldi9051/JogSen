@@ -1,16 +1,40 @@
 // Status harian + ringkasan kehadiran. Dipakai riwayat karyawan (fase 4)
 // dan rekap boss (fase 5). Fungsi murni, tanpa DB.
-import type { Attendance } from "@prisma/client";
+import type { Attendance, Izin } from "@prisma/client";
 
 export type Att = Pick<Attendance, "date" | "checkInAt" | "checkInDistanceM" | "isLate" | "reviewStatus">;
+export type IzinRow = Pick<Izin, "date" | "jenis" | "alasan">;
+
+/** Field izin yang dipakai rekap (karyawan dan boss). */
+export const izinSelect = { date: true, jenis: true, alasan: true } as const;
 
 /**
  * - tepat / telat: hadir
+ * - izinTelat: hadir telat SETELAH mengajukan izin telat. Tidak masuk hitungan telat.
+ *   Kalau ternyata datang tepat waktu, tetap "tepat".
  * - dicek: hadir, menunggu keputusan boss (HANYA tampil di sisi boss)
- * - tidakHadir: hari kerja yang sudah lewat tanpa absen, atau absen DITOLAK
- * - belumAbsen: hari ini, belum absen
+ * - tidakHadir: hari kerja yang sudah lewat tanpa absen (termasuk yang izin telat
+ *   tapi tidak datang), atau absen DITOLAK
+ * - sakit / izin: izin yang diajukan karyawan (langsung berlaku). Tetap dihitung
+ *   hari kerja, bukan hadir dan bukan "tidak hadir"
+ * - belumAbsen: hari ini, belum absen dan belum sakit/izin
  */
-export type DayKind = "tepat" | "telat" | "dicek" | "tidakHadir" | "belumAbsen";
+export type DayKind = "tepat" | "telat" | "izinTelat" | "dicek" | "tidakHadir" | "sakit" | "izin" | "belumAbsen";
+
+/** Hari yang menambah persentase kehadiran. */
+export const isHadir = (kind: DayKind) => kind === "tepat" || kind === "telat" || kind === "izinTelat" || kind === "dicek";
+
+/** Sakit / izin = tidak masuk. Izin telat tetap masuk (wajib absen + laporan). */
+export const isTidakMasuk = (iz: Pick<IzinRow, "jenis"> | null | undefined) => !!iz && iz.jenis !== "TELAT";
+
+/**
+ * Laporan progress: wajib untuk yang sudah absen DAN yang izin (tidak masuk tapi
+ * tetap melapor). Sakit tidak perlu; izin telat harus absen dulu (ACUAN bagian 15).
+ */
+export const bisaLaporan = (sudahAbsen: boolean, iz: Pick<IzinRow, "jenis"> | null | undefined) => sudahAbsen || iz?.jenis === "IZIN";
+
+/** Label jenis izin untuk UI dan export. */
+export const labelIzin = (jenis: IzinRow["jenis"]) => ({ SAKIT: "Sakit", IZIN: "Izin", TELAT: "Izin telat" })[jenis];
 
 /**
  * "karyawan": flags/reviewStatus TIDAK pernah terlihat (ACUAN bagian 15).
@@ -18,23 +42,41 @@ export type DayKind = "tepat" | "telat" | "dicek" | "tidakHadir" | "belumAbsen";
  */
 export type View = "karyawan" | "boss";
 
-export function kindOf(att: Att, view: View): DayKind {
+export function kindOf(att: Att, view: View, izin?: Pick<IzinRow, "jenis">): DayKind {
   if (att.reviewStatus === "DITOLAK") return "tidakHadir";
   if (view === "boss" && att.reviewStatus === "PERLU_DICEK") return "dicek";
-  return att.isLate ? "telat" : "tepat";
+  if (!att.isLate) return "tepat";
+  return izin?.jenis === "TELAT" ? "izinTelat" : "telat";
 }
 
-export type DayRow = { date: string; att?: Att; kind: DayKind };
+/**
+ * Status satu hari. Absen menang atas sakit/izin (keduanya ditolak server di hari
+ * yang sama). Izin telat tanpa absen = belum absen (hari ini) / tidak hadir (lewat).
+ */
+export function dayKind(date: string, today: string, view: View, att?: Att, izin?: Pick<IzinRow, "jenis">): DayKind {
+  if (att) return kindOf(att, view, izin);
+  if (isTidakMasuk(izin)) return izin!.jenis === "SAKIT" ? "sakit" : "izin";
+  return date < today ? "tidakHadir" : "belumAbsen";
+}
+
+export type DayRow = { date: string; att?: Att; izin?: IzinRow; kind: DayKind };
 
 export type Summary = {
   rows: DayRow[]; // terbaru dulu
   tepat: number;
   telat: number;
+  /** Telat yang sudah diizinkan lebih dulu (tidak termasuk `telat`). */
+  izinTelat: number;
   dicek: number;
   tidakHadir: number;
-  /** Hari kerja yang sudah dihitung (lewat, atau hari ini kalau sudah absen). */
+  sakit: number;
+  izin: number;
+  /** Hari kerja yang sudah dihitung (lewat, atau hari ini kalau sudah absen / izin). */
   hariKerja: number;
-  /** (tepat + telat + dicek) / hariKerja, dibulatkan. Null kalau belum ada hari kerja. */
+  /**
+   * (tepat + telat + izinTelat + dicek) / hariKerja, dibulatkan. Hari sakit/izin ikut di penyebut,
+   * jadi persen = kehadiran nyata. Null kalau belum ada hari kerja.
+   */
   persen: number | null;
 };
 
@@ -45,32 +87,39 @@ export type Summary = {
  */
 export function summarize({
   attendances,
+  izin = [],
   workDays,
   fromDate,
   today,
   view,
 }: {
   attendances: Att[];
+  izin?: IzinRow[];
   workDays: string[];
   fromDate: string;
   today: string;
   view: View;
 }): Summary {
   const byDate = new Map(attendances.filter((a) => a.date <= today).map((a) => [a.date, a]));
+  const izinBy = new Map(izin.filter((i) => i.date <= today).map((i) => [i.date, i]));
   const workSet = new Set(workDays.filter((d) => d >= fromDate && d <= today));
-  const dates = [...new Set([...workSet, ...byDate.keys()])].sort().reverse();
+  const dates = [...new Set([...workSet, ...byDate.keys(), ...izinBy.keys()])].sort().reverse();
 
-  const s: Summary = { rows: [], tepat: 0, telat: 0, dicek: 0, tidakHadir: 0, hariKerja: 0, persen: null };
+  const s: Summary = { rows: [], tepat: 0, telat: 0, izinTelat: 0, dicek: 0, tidakHadir: 0, sakit: 0, izin: 0, hariKerja: 0, persen: null };
   let hadirHariKerja = 0;
 
   for (const date of dates) {
     const att = byDate.get(date);
-    const kind: DayKind = att ? kindOf(att, view) : date < today ? "tidakHadir" : "belumAbsen";
-    s.rows.push({ date, att, kind });
+    const found = izinBy.get(date);
+    // Sakit/izin + absen di hari yang sama ditolak server; kalau tetap ada, absen yang dipakai.
+    // Izin telat selalu ikut (alasannya ditampilkan di samping absen).
+    const iz = found && (!att || found.jenis === "TELAT") ? found : undefined;
+    const kind = dayKind(date, today, view, att, iz);
+    s.rows.push({ date, att, izin: iz, kind });
     if (kind !== "belumAbsen") s[kind]++;
     if (workSet.has(date) && kind !== "belumAbsen") {
       s.hariKerja++;
-      if (kind !== "tidakHadir") hadirHariKerja++;
+      if (isHadir(kind)) hadirHariKerja++;
     }
   }
   s.persen = s.hariKerja ? Math.round((hadirHariKerja / s.hariKerja) * 100) : null;

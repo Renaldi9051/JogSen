@@ -1,6 +1,6 @@
 // Menu sidebar (PC) dan bottom tab bar (HP), sesuai Ui/KOMPONEN.
 export type IconKey =
-  | "dashboard" | "clock" | "users" | "report" | "wifi" | "gear"
+  | "dashboard" | "clock" | "users" | "report" | "pin" | "gear"
   | "home" | "calendar" | "user" | "dots";
 
 export type NavItem = {
@@ -28,7 +28,7 @@ export const bossSidebar: NavSection[] = [
   {
     title: "PENGATURAN",
     items: [
-      { href: "/boss/jaringan", label: "Jaringan & Lokasi", icon: "wifi" },
+      { href: "/boss/lokasi", label: "Lokasi Kantor", icon: "pin" },
       { href: "/boss/pengaturan", label: "Pengaturan", icon: "gear" },
     ],
   },
@@ -39,7 +39,7 @@ export const bossTabs: NavItem[] = [
   { href: "/boss/rekap", label: "Rekap", icon: "clock" },
   { href: "/boss/karyawan", label: "Karyawan", icon: "users" },
   { href: "/boss/laporan", label: "Laporan", icon: "report" },
-  { href: "/boss/lainnya", label: "Lainnya", icon: "dots", also: ["/boss/jaringan", "/boss/pengaturan"] },
+  { href: "/boss/lainnya", label: "Lainnya", icon: "dots", also: ["/boss/lokasi", "/boss/pengaturan"] },
 ];
 
 export const karyawanSidebar: NavSection[] = [

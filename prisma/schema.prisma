@@ -30,6 +30,7 @@ model User {
   jabatan            String?
   mustChangePassword Boolean   @default(true)
   isActive           Boolean   @default(true)
+  deactivatedAt      DateTime? @db.Timestamptz // rekap berhenti di tanggal ini; dikosongkan saat diaktifkan lagi
   deviceId           String?
   deviceLabel        String? // mis. "Chrome di Android", dari User-Agent saat perangkat dikunci
   deviceRegisteredAt DateTime? @db.Timestamptz
@@ -39,6 +40,7 @@ model User {
   attendances         Attendance[]     @relation("AttendanceUser")
   reviewedAttendances Attendance[]     @relation("AttendanceReviewer")
   reports             ProgressReport[]
+  izin                Izin[]
 }
 
 model Attendance {
@@ -48,7 +50,6 @@ model Attendance {
   date   String // "YYYY-MM-DD" versi WIB
 
   checkInAt        DateTime @db.Timestamptz
-  checkInIp        String
   checkInLat       Float
   checkInLng       Float
   checkInAccuracyM Float
@@ -71,8 +72,11 @@ model ProgressReport {
   userId    String
   user      User     @relation(fields: [userId], references: [id])
   date      String // "YYYY-MM-DD" versi WIB
-  title     String
-  content   String
+  // Format laporan (16 Des 2026): satu poin per baris di tiap bagian.
+  pekerjaan String
+  progress  String
+  kendala   String   @default("") // boleh kosong
+  rencana   String   @default("") // "Rencana ke depan"
   isLate    Boolean  @default(false) // dikirim lewat Setting.batasLaporan
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -81,11 +85,26 @@ model ProgressReport {
   @@index([date])
 }
 
-model OfficeIp {
-  id         String    @id @default(cuid())
-  ip         String    @unique
-  createdAt  DateTime  @default(now()) @db.Timestamptz
-  lastUsedAt DateTime? @db.Timestamptz // diisi setiap absen berhasil dari IP ini
+enum JenisIzin {
+  SAKIT
+  IZIN
+  TELAT // izin datang telat: tetap wajib absen + laporan
+}
+
+/// Izin / sakit / izin telat hari ini (ACUAN bagian 15). Diajukan karyawan sendiri,
+/// langsung berlaku tanpa persetujuan boss. Satu per hari; tidak bisa diajukan kalau
+/// sudah absen. Setelah sakit/izin tidak bisa absen; setelah izin telat tetap absen.
+model Izin {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  date      String // "YYYY-MM-DD" versi WIB
+  jenis     JenisIzin
+  alasan    String
+  createdAt DateTime  @default(now()) @db.Timestamptz
+
+  @@unique([userId, date])
+  @@index([date])
 }
 
 /// Hari libur / tanggal merah. Tidak dihitung hari kerja (tidak ada "tidak hadir"),
@@ -97,15 +116,13 @@ model HariLibur {
   createdAt  DateTime @default(now()) @db.Timestamptz
 }
 
-/// Satu baris saja (id = 1). Diubah boss lewat Pengaturan dan Jaringan & Lokasi.
+/// Satu baris saja (id = 1). Diubah boss lewat Pengaturan dan Lokasi Kantor (radius).
 /// Nilai awal diambil dari .env saat seed.
 model Setting {
   id             Int      @id @default(1)
   jamMasuk       String   @default("08:00") // "HH:mm" WIB
   toleransiMenit Int      @default(15)
   hariKerja      Int[]    @default([1, 2, 3, 4, 5]) // 1 = Senin ... 7 = Minggu
-  officeLat      Float
-  officeLng      Float
   officeRadiusM  Int      @default(150)
   laporanWajib   Boolean  @default(true)
   batasLaporan   String   @default("17:00") // "HH:mm" WIB

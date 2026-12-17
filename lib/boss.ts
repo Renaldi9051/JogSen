@@ -1,0 +1,156 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { isHadir, izinSelect, summarize, type Summary } from "@/lib/rekap";
+import { addDays, monthRange, todayWIB, weekdayOf } from "@/lib/time";
+import { workDaysBetween } from "@/lib/workday";
+
+// Data untuk halaman boss. Semua hitungan hadir / telat / tidak hadir / persen
+// lewat summarize() di lib/rekap.ts, fungsi yang SAMA dengan riwayat karyawan
+// (ACUAN bagian 15). Jangan menghitung ulang di sini.
+
+/** Field absen untuk boss: termasuk flags dan status review. */
+export const attBossSelect = {
+  id: true,
+  userId: true,
+  date: true,
+  checkInAt: true,
+  checkInDistanceM: true,
+  checkInAccuracyM: true,
+  isLate: true,
+  flags: true,
+  reviewStatus: true,
+} as const;
+
+export const karyawanSelect = {
+  id: true,
+  name: true,
+  email: true,
+  jabatan: true,
+  isActive: true,
+  deactivatedAt: true,
+  deviceId: true,
+  deviceLabel: true,
+  createdAt: true,
+} as const;
+
+type KaryawanRow = { id: string; createdAt: Date; isActive: boolean; deactivatedAt: Date | null };
+
+/**
+ * Batas akhir hitungan untuk satu karyawan: hari ini, atau tanggal dinonaktifkan
+ * (supaya karyawan yang sudah resign tidak terus tercatat "tidak hadir").
+ */
+export function endFor(u: KaryawanRow, today: string) {
+  if (!u.isActive && u.deactivatedAt) {
+    const d = todayWIB(u.deactivatedAt);
+    return d < today ? d : today;
+  }
+  return today;
+}
+
+/**
+ * Ringkasan per karyawan untuk rentang tanggal `from`..`to` (mis. satu bulan).
+ * Karyawan yang ikut: dibuat sebelum/selama rentang, dan aktif atau
+ * dinonaktifkan setelah rentang dimulai.
+ */
+export async function rekapRange(from: string, to: string, hariKerja: number[], today = todayWIB()) {
+  const end = to < today ? to : today;
+  const users = await db.user.findMany({
+    where: { role: "KARYAWAN" },
+    select: karyawanSelect,
+    orderBy: { name: "asc" },
+  });
+  const ikut = users.filter((u) => {
+    if (todayWIB(u.createdAt) > to) return false;
+    return u.isActive || (u.deactivatedAt ? todayWIB(u.deactivatedAt) >= from : false);
+  });
+  const where = { date: { gte: from, lte: to }, userId: { in: ikut.map((u) => u.id) } };
+  const [attendances, izin, workDays] = await Promise.all([
+    db.attendance.findMany({ where, select: attBossSelect }),
+    db.izin.findMany({ where, select: { ...izinSelect, userId: true } }),
+    workDaysBetween(from, end, hariKerja),
+  ]);
+  const byUser = Map.groupBy(attendances, (a) => a.userId);
+  const izinByUser = Map.groupBy(izin, (i) => i.userId);
+  const rows = ikut.map((u) => ({
+    user: u,
+    summary: summarize({
+      attendances: byUser.get(u.id) ?? [],
+      izin: izinByUser.get(u.id) ?? [],
+      workDays,
+      fromDate: todayWIB(u.createdAt),
+      today: endFor(u, today),
+      view: "boss",
+    }),
+  }));
+  return { rows, workDays };
+}
+
+export type RekapRow = { user: Awaited<ReturnType<typeof rekapRange>>["rows"][number]["user"]; summary: Summary };
+
+/** Rekap satu bulan semua karyawan + angka ringkas untuk kartu atas. */
+export async function rekapBulan(month: string, hariKerja: number[], today = todayWIB()) {
+  const { first, last } = monthRange(month);
+  const [{ rows, workDays }, workDaysBulan] = await Promise.all([
+    rekapRange(first, last, hariKerja, today),
+    workDaysBetween(first, last, hariKerja),
+  ]);
+  const persen = rows.map((r) => r.summary.persen).filter((p): p is number => p !== null);
+  return {
+    rows,
+    rataRata: persen.length ? Math.round(persen.reduce((a, b) => a + b, 0) / persen.length) : null,
+    totalTelat: rows.reduce((n, r) => n + r.summary.telat, 0),
+    totalIzinTelat: rows.reduce((n, r) => n + r.summary.izinTelat, 0),
+    hariKerjaSampaiHariIni: workDays.length,
+    hariKerjaBulan: workDaysBulan.length,
+  };
+}
+
+/** Senin minggu ini (WIB). */
+export function mondayOf(date: string) {
+  return addDays(date, 1 - weekdayOf(date));
+}
+
+export type BarHari = { date: string; state: "persen" | "berjalan" | "libur" | "nanti" | "kosong"; persen?: number };
+
+/**
+ * Grafik "Kehadiran Minggu Ini": satu batang per hari kerja dalam seminggu
+ * (Setting.hariKerja). Hari yang sudah lewat: persen dari baris summarize()
+ * semua karyawan. Hari ini: "berjalan" tanpa persen (keputusan 11 Des 2026).
+ */
+export async function kehadiranMingguIni(hariKerja: number[], today = todayWIB()) {
+  const senin = mondayOf(today);
+  const minggu = addDays(senin, 6);
+  const { rows, workDays } = await rekapRange(senin, minggu, hariKerja, today);
+  const kerja = new Set(workDays);
+  const hari = [...Array(7).keys()].map((i) => addDays(senin, i)).filter((d) => hariKerja.includes(weekdayOf(d)));
+
+  return hari.map((date): BarHari => {
+    if (date > today) return { date, state: "nanti" };
+    if (!kerja.has(date)) return { date, state: "libur" };
+    if (date === today) return { date, state: "berjalan" };
+    let total = 0;
+    let hadir = 0;
+    for (const r of rows) {
+      const row = r.summary.rows.find((x) => x.date === date);
+      if (!row || row.kind === "belumAbsen") continue;
+      total++;
+      if (isHadir(row.kind)) hadir++;
+    }
+    // Hari kerja tanpa karyawan yang dihitung (mis. akun baru dibuat): bukan libur, hanya belum ada data.
+    return total ? { date, state: "persen", persen: Math.round((hadir / total) * 100) } : { date, state: "kosong" };
+  });
+}
+
+/** Ringkasan satu karyawan untuk satu bulan (detail karyawan). */
+export async function rekapKaryawanBulan(u: KaryawanRow, month: string, hariKerja: number[], today = todayWIB()) {
+  const { first, last } = monthRange(month);
+  const end = last < today ? last : today;
+  const range = { userId: u.id, date: { gte: first, lte: last } };
+  const [attendances, izin, workDays] = await Promise.all([
+    db.attendance.findMany({ where: range, select: attBossSelect }),
+    db.izin.findMany({ where: range, select: izinSelect }),
+    workDaysBetween(first, end, hariKerja),
+  ]);
+  const summary = summarize({ attendances, izin, workDays, fromDate: todayWIB(u.createdAt), today: endFor(u, today), view: "boss" });
+  return { summary, attendances };
+}

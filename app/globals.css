@@ -33,6 +33,10 @@
   --color-check-fg: #5b21b6;
   --color-absent-bg: #ffe4e6;
   --color-absent-fg: #9f1239;
+  --color-izin-bg: #e0f2fe; /* Sakit / Izin (tidak ada di desain Ui/) */
+  --color-izin-fg: #075985;
+  --color-izintelat-bg: #ecfccb; /* Izin telat (tidak ada di desain Ui/) */
+  --color-izintelat-fg: #3f6212;
   /* Status akun (desain Kelola Karyawan) */
   --color-active-bg: #dcfce7;
   --color-active-fg: #166534;
@@ -41,6 +45,12 @@
   --color-danger: #be123c;
   --color-danger-line: #fbd0d6;
   --color-success: #15803d;
+  /* Batang persen kehadiran (desain Rekap Absen): >= 85% primary, >= 75% kuning, sisanya merah */
+  --color-bar-warn: #f59e0b;
+  --color-bar-bad: #e11d48;
+  --color-bar-check: #7c3aed;
+  --color-bar-izin: #0284c7;
+  --color-bar-izintelat: #65a30d;
 
   --radius-card: 18px;
   --radius-control: 12px;

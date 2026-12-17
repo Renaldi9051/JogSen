@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { summarize } from "@/lib/rekap";
+import { izinSelect, summarize } from "@/lib/rekap";
 import { monthRange, todayWIB } from "@/lib/time";
 import { workDaysBetween } from "@/lib/workday";
 
@@ -22,9 +22,11 @@ export async function ringkasanBulanKaryawan(
 ) {
   const { first, last } = monthRange(month);
   const to = last < today ? last : today;
-  const [attendances, workDays] = await Promise.all([
-    db.attendance.findMany({ where: { userId: user.id, date: { gte: first, lte: last } }, select: attSelect }),
+  const range = { userId: user.id, date: { gte: first, lte: last } };
+  const [attendances, izin, workDays] = await Promise.all([
+    db.attendance.findMany({ where: range, select: attSelect }),
+    db.izin.findMany({ where: range, select: izinSelect }),
     workDaysBetween(first, to, hariKerja),
   ]);
-  return summarize({ attendances, workDays, fromDate: todayWIB(user.createdAt), today, view: "karyawan" });
+  return summarize({ attendances, izin, workDays, fromDate: todayWIB(user.createdAt), today, view: "karyawan" });
 }

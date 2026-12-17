@@ -74,13 +74,6 @@ export const ReportIcon = (p: P) => (
   </Svg>
 );
 
-export const WifiIcon = (p: P) => (
-  <Svg {...p}>
-    <path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0" />
-    <circle cx="12" cy="19.5" r="1" />
-  </Svg>
-);
-
 export const GearIcon = (p: P) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="3" />
@@ -187,5 +180,17 @@ export const KeyIcon = (p: P) => (
   <Svg {...p}>
     <circle cx="8" cy="15" r="4" />
     <path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2" />
+  </Svg>
+);
+
+export const PlusIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+export const XIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 6l12 12M18 6L6 18" />
   </Svg>
 );

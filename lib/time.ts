@@ -41,6 +41,11 @@ export function isLate(checkIn: Date, s: JamKerja) {
   return wibClock(checkIn).minutes > hhmmToMinutes(s.jamMasuk) + s.toleransiMenit;
 }
 
+/** Izin telat hanya boleh diajukan sebelum jam masuk (ACUAN bagian 15). */
+export function sebelumJamMasuk(now: Date, jamMasuk: string) {
+  return wibClock(now).minutes < hhmmToMinutes(jamMasuk);
+}
+
 /**
  * Angka "Telat N menit" yang ditampilkan di UI dan export. Hanya dipakai untuk
  * tampilan; status telat tetap ditentukan `isLate`.
@@ -116,4 +121,10 @@ export function monthsBetween(fromMonth: string, toMonth: string) {
     }
   }
   return out;
+}
+
+/** "08:00" + 15 -> "08:15" (dibatasi 23:59). */
+export function addMinutesHHMM(hhmm: string, menit: number) {
+  const t = Math.min(hhmmToMinutes(hhmm) + menit, 23 * 60 + 59);
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }

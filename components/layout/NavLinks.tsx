@@ -3,13 +3,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarIcon, ClockIcon, DashboardIcon, DotsIcon, GearIcon,
-  HomeIcon, ReportIcon, UserIcon, UsersIcon, WifiIcon,
+  HomeIcon, MapPinIcon, ReportIcon, UserIcon, UsersIcon,
 } from "@/components/icons";
 import { cn } from "@/components/ui/cn";
 import { isActive, type IconKey, type NavItem, type NavSection } from "./nav";
 
 const icons: Record<IconKey, (p: { size?: number }) => React.ReactNode> = {
-  dashboard: DashboardIcon, clock: ClockIcon, users: UsersIcon, report: ReportIcon, wifi: WifiIcon,
+  dashboard: DashboardIcon, clock: ClockIcon, users: UsersIcon, report: ReportIcon, pin: MapPinIcon,
   gear: GearIcon, home: HomeIcon, calendar: CalendarIcon, user: UserIcon, dots: DotsIcon,
 };
 

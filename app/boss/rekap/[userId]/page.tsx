@@ -1,7 +1,314 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { requirePage } from "@/lib/auth";
-import { Placeholder } from "@/components/Placeholder";
+import { db } from "@/lib/db";
+import { getSetting } from "@/lib/setting";
+import { monthRange, monthsBetween, todayWIB } from "@/lib/time";
+import { karyawanSelect, rekapKaryawanBulan } from "@/lib/boss";
+import { isTidakMasuk } from "@/lib/rekap";
+import { monthOptions, pickMonth } from "@/lib/month";
+import { fmtBulan, fmtHariTanggal, fmtJam, fmtJarak } from "@/lib/format";
+import { Avatar, UserPill } from "@/components/ui/Avatar";
+import { Card, CardHeader } from "@/components/ui/Card";
+import { Chip } from "@/components/ui/Chip";
+import { Table } from "@/components/ui/Table";
+import { buttonClass } from "@/components/ui/Button";
+import { cn } from "@/components/ui/cn";
+import { MonthSelect } from "@/components/MonthSelect";
+import { CheckIcon, ChevronRightIcon, ClockIcon, DownloadIcon, InfoIcon, WarningIcon, XIcon } from "@/components/icons";
+import { IzinNote } from "@/components/DayChip";
+import { LaporanIsi } from "@/components/LaporanIsi";
+import { ringkasLaporan } from "@/lib/laporan";
+import { BossDayChip, FlagNote, PctBar, fmtPersen } from "@/components/boss/parts";
+import { ReviewButtons } from "@/components/boss/ReviewButtons";
+import { KalenderKehadiran, KalenderNav } from "@/components/boss/KalenderKehadiran";
 
-export default async function Page() {
-  await requirePage("BOSS");
-  return <Placeholder title="Detail Karyawan" fase={5} />;
+// Desain: Ui/BOSS "Rekap absensi karyawan". Bagian bawah (keputusan 11 Des 2026):
+// daftar absen harian karyawan ini (dengan alasan flags + Sah/Tolak) dan laporannya.
+export default async function DetailKaryawan({ params, searchParams }: PageProps<"/boss/rekap/[userId]">) {
+  const me = await requirePage("BOSS");
+  const { userId } = await params;
+  const sp = await searchParams;
+  const user = await db.user.findFirst({ where: { id: userId, role: "KARYAWAN" }, select: karyawanSelect });
+  if (!user) notFound();
+
+  const setting = await getSetting();
+  const today = todayWIB();
+  const firstMonth = todayWIB(user.createdAt).slice(0, 7);
+  const month = pickMonth(sp.bulan, firstMonth, today);
+  const { first, last } = monthRange(month);
+
+  // 3 bulan terakhir (sampai bulan terpilih), tidak sebelum akun dibuat.
+  const tiga = monthsBetween(firstMonth, month).slice(0, 3).reverse();
+  const [{ summary: s, attendances }, ...lalu] = await Promise.all([
+    rekapKaryawanBulan(user, month, setting.hariKerja, today),
+    ...tiga.filter((m) => m !== month).map((m) => rekapKaryawanBulan(user, m, setting.hariKerja, today)),
+  ]);
+  const persenBulan = new Map<string, number | null>();
+  tiga.filter((m) => m !== month).forEach((m, i) => persenBulan.set(m, lalu[i].summary.persen));
+  persenBulan.set(month, s.persen);
+
+  const [reports, libur] = await Promise.all([
+    db.progressReport.findMany({
+      where: { userId: user.id, date: { gte: first, lte: last } },
+      orderBy: { date: "desc" },
+      select: { id: true, date: true, pekerjaan: true, progress: true, kendala: true, rencana: true, isLate: true, createdAt: true },
+    }),
+    db.hariLibur.findMany({ where: { date: { gte: first, lte: last } }, select: { date: true, keterangan: true } }),
+  ]);
+  const attBy = new Map(attendances.map((a) => [a.date, a]));
+  const reportBy = new Map(reports.map((r) => [r.date, r]));
+  const unduh = `/boss/rekap/${user.id}/unduh?bulan=${month}`;
+  const bulanAda = monthsBetween(firstMonth, today.slice(0, 7)); // terbaru dulu
+  const iBulan = bulanAda.indexOf(month);
+
+  const perangkat = !user.isActive ? "-" : user.deviceId ? `Terkunci${user.deviceLabel ? ` · ${user.deviceLabel}` : ""}` : "Belum terdaftar";
+  const maxBar = Math.max(s.tepat, s.telat, s.izinTelat, s.dicek, s.tidakHadir, s.sakit + s.izin, 1);
+
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <Link href={`/boss/rekap?bulan=${month}`} className="flex min-h-11 items-center gap-1 text-[13px] font-semibold text-primary">
+          <ChevronRightIcon className="rotate-180" /> Rekap Absen
+        </Link>
+        <UserPill name={me.name} tone="dark" />
+      </div>
+
+      {/* ===== Profil + 4 angka ===== */}
+      <Card gap="gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-xl font-bold lg:text-[22px]">Detail Karyawan</h1>
+          <div className="flex items-center gap-2.5">
+            <MonthSelect value={month} options={monthOptions(firstMonth, today)} />
+            <a href={unduh} download className={buttonClass("primary", "md", "rounded-full")}>
+              <DownloadIcon />
+              <span className="hidden sm:inline">Unduh Rekap</span>
+            </a>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+          <Avatar name={user.name} size={72} />
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <div className="text-lg font-semibold">{user.name}</div>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
+              <Info label="Jabatan">{user.jabatan ?? "-"}</Info>
+              <Info label="Email">
+                <span className="break-all">{user.email}</span>
+              </Info>
+              <Info label="Perangkat">{perangkat}</Info>
+              <Info label="Status akun">
+                <span className={user.isActive ? "text-success" : "text-muted"}>{user.isActive ? "Aktif" : "Nonaktif"}</span>
+              </Info>
+            </dl>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:gap-3 xl:grid-cols-6">
+          <Tile icon={<CheckIcon />} iconClass="bg-ok-bg text-ok-fg" n={s.tepat} label="Hadir tepat waktu" />
+          <Tile icon={<ClockIcon size={18} />} iconClass="bg-late-bg text-late-fg" n={s.telat} label="Telat" />
+          <Tile icon={<ClockIcon size={18} />} iconClass="bg-izintelat-bg text-izintelat-fg" n={s.izinTelat} label="Izin telat" />
+          <Tile icon={<WarningIcon />} iconClass="bg-check-bg text-check-fg" n={s.dicek} label="Perlu dicek" />
+          <Tile icon={<XIcon />} iconClass="bg-absent-bg text-absent-fg" n={s.tidakHadir} label="Tidak hadir" />
+          <Tile
+            icon={<InfoIcon />}
+            iconClass="bg-izin-bg text-izin-fg"
+            n={s.sakit + s.izin}
+            label={`Sakit ${s.sakit} · izin ${s.izin}`}
+          />
+        </div>
+      </Card>
+
+      {/* ===== Hari kerja, tingkat kehadiran, ringkasan ===== */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4 lg:flex-[1_1_360px]">
+          <Card row className="items-center justify-between">
+            <div>
+              <div className="text-base font-semibold">Hari Kerja</div>
+              <div className="text-xs text-muted">{fmtBulan(month)}</div>
+            </div>
+            <div className="text-[26px] font-bold">{s.hariKerja} Hari</div>
+          </Card>
+          <Card>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col items-start gap-2">
+                <div className="text-base font-semibold">Tingkat Kehadiran</div>
+                <Chip tone="ok">{tiga.length} bulan terakhir</Chip>
+              </div>
+              <div className="text-[44px] leading-none font-bold">{fmtPersen(s.persen)}</div>
+            </div>
+            <div className="flex flex-col gap-3 border-t border-divider pt-4">
+              {tiga.map((m) => {
+                const p = persenBulan.get(m) ?? null;
+                return (
+                  <div key={m} className="flex items-center gap-3 text-[13px]">
+                    <span className="w-20 text-muted">{fmtBulan(m).split(" ")[0]}</span>
+                    <PctBar persen={p} className="flex-1" />
+                    <span className="w-10 text-right text-xs font-semibold">{fmtPersen(p)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </div>
+
+        <Card className="min-w-0 lg:flex-[2_1_480px]">
+          <CardHeader title={`Ringkasan ${user.name}`} />
+          <div className="grid grid-cols-6 gap-1.5 lg:gap-2.5">
+            {[
+              { n: s.tepat, label: "Hadir", track: "bg-[#E3F2EE]", bar: "bg-primary" },
+              { n: s.telat, label: "Telat", track: "bg-[#FDF3DC]", bar: "bg-bar-warn" },
+              { n: s.izinTelat, label: "Izin telat", track: "bg-[#ECFCCB]", bar: "bg-bar-izintelat" },
+              { n: s.dicek, label: "Perlu dicek", track: "bg-[#EFEBFD]", bar: "bg-bar-check" },
+              { n: s.tidakHadir, label: "Tidak hadir", track: "bg-[#FDE8EB]", bar: "bg-bar-bad" },
+              { n: s.sakit + s.izin, label: "Sakit / izin", track: "bg-[#E0F2FE]", bar: "bg-bar-izin" },
+            ].map((b) => (
+              <div key={b.label} className={cn("relative flex h-48 flex-col items-center overflow-hidden rounded-2xl pt-3", b.track)}>
+                <span className="relative z-10 text-xl font-semibold">{String(b.n).padStart(2, "0")}</span>
+                <div
+                  className={cn("absolute inset-x-0 bottom-0 flex items-end justify-center rounded-2xl pb-3", b.bar)}
+                  style={{ height: `${Math.max((b.n / maxBar) * 72, 18)}%` }}
+                >
+                  <span className="text-center text-[11px] font-semibold text-white lg:text-xs">{b.label}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+
+      {/* ===== Kalender kehadiran (permintaan 16 Des 2026) ===== */}
+      <Card id="kalender" className="scroll-mt-4">
+        <CardHeader title="Kalender Kehadiran">
+          <KalenderNav basePath={`/boss/rekap/${user.id}`} month={month} prev={bulanAda[iBulan + 1]} next={iBulan > 0 ? bulanAda[iBulan - 1] : undefined} />
+        </CardHeader>
+        <KalenderKehadiran
+          month={month}
+          rows={s.rows}
+          libur={new Map(libur.map((l) => [l.date, l.keterangan]))}
+          hariKerja={setting.hariKerja}
+          today={today}
+          setting={setting}
+        />
+      </Card>
+
+      {/* ===== Absen harian ===== */}
+      <Card>
+        <CardHeader title={`Absen ${fmtBulan(month)}`} />
+        {s.rows.length === 0 ? (
+          <p className="text-sm text-muted">Belum ada hari kerja yang dihitung di bulan ini.</p>
+        ) : (
+          <>
+            <ul className="flex flex-col lg:hidden">
+              {s.rows.map((r) => {
+                const a = attBy.get(r.date);
+                return (
+                  <li key={r.date} className="flex flex-col gap-2 border-b border-divider py-3 last:border-b-0">
+                    <div className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-semibold">{fmtHariTanggal(r.date)}</div>
+                        <div className="text-xs text-muted tabular-nums">
+                          {a
+                            ? `${fmtJam(a.checkInAt)} · ${fmtJarak(a.checkInDistanceM)}`
+                            : isTidakMasuk(r.izin)
+                              ? "Tidak masuk"
+                              : r.izin && r.kind === "belumAbsen"
+                                ? "Belum tiba"
+                                : "Tidak ada data absen"}
+                        </div>
+                      </div>
+                      <BossDayChip row={r} setting={setting} short />
+                    </div>
+                    {a && <FlagNote flags={a.flags} reviewStatus={a.reviewStatus} />}
+                    {r.izin && <IzinNote alasan={r.izin.alasan} />}
+                    {a && r.kind === "dicek" && <ReviewButtons id={a.id} name={user.name} tanggal={fmtHariTanggal(r.date)} />}
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden lg:block">
+              <Table minWidth={760}>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Masuk</th>
+                    <th>Jarak</th>
+                    <th>Status</th>
+                    <th>Laporan</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.rows.map((r) => {
+                    const a = attBy.get(r.date);
+                    const rep = reportBy.get(r.date);
+                    return (
+                      <tr key={r.date}>
+                        <td className="font-medium whitespace-nowrap">{fmtHariTanggal(r.date)}</td>
+                        <td className="tabular-nums">{a ? fmtJam(a.checkInAt) : "-"}</td>
+                        <td>{a ? fmtJarak(a.checkInDistanceM) : "-"}</td>
+                        <td>
+                          <div className="flex flex-col items-start gap-1.5">
+                            <BossDayChip row={r} setting={setting} />
+                            {a && <FlagNote flags={a.flags} reviewStatus={a.reviewStatus} />}
+                            {r.izin && <IzinNote alasan={r.izin.alasan} />}
+                          </div>
+                        </td>
+                        <td className="max-w-56 truncate text-[13px]" title={rep ? ringkasLaporan(rep) : undefined}>
+                          {rep ? ringkasLaporan(rep) : <span className="text-muted">-</span>}
+                        </td>
+                        <td>{a && r.kind === "dicek" && <ReviewButtons id={a.id} name={user.name} tanggal={fmtHariTanggal(r.date)} />}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            </div>
+          </>
+        )}
+      </Card>
+
+      {/* ===== Laporan progress bulan ini ===== */}
+      <Card>
+        <CardHeader title={`Laporan Progress ${fmtBulan(month)}`} />
+        {reports.length === 0 ? (
+          <p className="text-sm text-muted">Belum ada laporan di bulan ini.</p>
+        ) : (
+          <ul className="flex flex-col">
+            {reports.map((r) => (
+              <li key={r.id} className="flex flex-col gap-1.5 border-b border-divider py-3.5 first:pt-0 last:border-b-0 last:pb-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                  {fmtHariTanggal(r.date)} · {fmtJam(r.createdAt)}
+                  {r.isLate && <Chip tone="late">Terlambat</Chip>}
+                </div>
+                <LaporanIsi r={r} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
+  );
+}
+
+function Info({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="text-[13px] font-semibold">{children}</dd>
+    </div>
+  );
+}
+
+function Tile({ icon, iconClass, n, label, className }: { icon: ReactNode; iconClass: string; n: number; label: string; className?: string }) {
+  return (
+    <div className={cn("flex items-center gap-3 rounded-2xl bg-[#F5F8F7] p-3.5 lg:p-4", className)}>
+      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", iconClass)}>{icon}</span>
+      <div>
+        <div className="text-base font-bold lg:text-lg">{n} Hari</div>
+        <div className="text-xs text-muted">{label}</div>
+      </div>
+    </div>
+  );
 }

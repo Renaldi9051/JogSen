@@ -13,14 +13,16 @@ export function Card({
   as: Tag = "section",
   row = false,
   gap = "gap-4",
+  id,
 }: {
   children: ReactNode;
   className?: string;
   as?: "section" | "div" | "article";
   row?: boolean;
   gap?: string;
+  id?: string;
 }) {
-  return <Tag className={cn("flex rounded-card bg-card p-4 lg:p-6", row ? "flex-row" : "flex-col", gap, className)}>{children}</Tag>;
+  return <Tag id={id} className={cn("flex rounded-card bg-card p-4 lg:p-6", row ? "flex-row" : "flex-col", gap, className)}>{children}</Tag>;
 }
 
 /** Judul kartu + link aksi opsional di kanan ("Lihat rekap", "Semua"). */
