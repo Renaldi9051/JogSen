@@ -40,10 +40,10 @@ function MapIllustration({ radius }: { radius: number }) {
   return (
     <div
       aria-hidden="true"
-      className="relative h-60 overflow-hidden rounded-[14px] bg-[#EAF0EE] lg:h-72"
+      className="relative h-60 overflow-hidden rounded-[14px] bg-[#F3EEEA] lg:h-72"
       style={{
         backgroundImage:
-          "linear-gradient(#DCE5E2 1px, transparent 1px), linear-gradient(90deg, #DCE5E2 1px, transparent 1px), linear-gradient(transparent 44%, #fff 44%, #fff 49%, transparent 49%), linear-gradient(90deg, transparent 29%, #fff 29%, #fff 31%, transparent 31%)",
+          "linear-gradient(#E6DED8 1px, transparent 1px), linear-gradient(90deg, #E6DED8 1px, transparent 1px), linear-gradient(transparent 44%, #fff 44%, #fff 49%, transparent 49%), linear-gradient(90deg, transparent 29%, #fff 29%, #fff 31%, transparent 31%)",
         backgroundSize: "28px 28px, 28px 28px, 100% 100%, 100% 100%",
       }}
     >

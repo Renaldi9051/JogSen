@@ -746,7 +746,7 @@ Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke ko
 - **Sah / Tolak**: ada di dashboard dan detail karyawan. Boss melihat alasan `flags`. "Tolak" memakai konfirmasi; absen yang ditolak tampil "Ditolak" di sisi boss.
 - **Unduh rekap**: file **Excel asli `.xlsx`** (16 Des 2026, mengganti CSV 11 Des). CSV `;` tidak terbagi kolom di Excel yang memakai pemisah koma.
   - Dibuat oleh `lib/xlsx.ts` **tanpa library**: zip lewat `zlib` bawaan Node. `exceljs` ditolak karena membawa celah keamanan level high dan sudah tidak dirawat.
-  - Sudah tertata: judul + keterangan, header hijau tebal, border, lebar kolom, persen berformat `0%`, sel Status berwarna sama dengan chip.
+  - Sudah tertata: judul + keterangan, header oranye tebal, border, lebar kolom, persen berformat `0%`, sel Status berwarna sama dengan chip.
   - Rekap bulanan semua karyawan: tanpa freeze panes (di Excel 365 panel beku memunculkan pita hitam + judul dobel saat digulir ke atas). Rekap harian per karyawan: blok ringkasan + tabel harian, termasuk alasan "Perlu dicek" dan sakit/izin.
   - Teks ditulis sebagai inline string, jadi isi buatan pengguna tidak pernah dijalankan sebagai formula.
 - **Detail karyawan**: bagian atas mengikuti desain (profil, 4 angka, hari kerja, tingkat kehadiran 3 bulan terakhir, ringkasan). Bagian bawah **diganti** dengan daftar absen harian karyawan itu di bulan terpilih (jam, jarak, status, alasan flags, Sah/Tolak) dan laporan progress-nya bulan itu. Tabel "Absen Hari Ini" semua karyawan dan kalimat analisis otomatis di desain tidak dibuat.
@@ -781,6 +781,12 @@ Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke ko
 - **Rekap**: absen telat di hari yang sudah izin telat tampil status sendiri **"Izin telat"** (`izinTelat`), dihitung **hadir**, dan **tidak masuk hitungan Telat**. Kalau ternyata datang tepat waktu, tetap "Tepat waktu". Perlu dicek / ditolak tetap berlaku seperti biasa. Izin telat tanpa absen: hari ini "Izin telat · belum tiba" (tetap dihitung belum absen), hari yang sudah lewat "Tidak hadir".
 - Tampil di: beranda + riwayat karyawan, dashboard boss (chip "+N izin telat" di kartu Telat), Rekap (kolom Izin telat, catatan di kartu Total telat), detail karyawan (angka, batang, kalender, alasan per hari), dan kedua file Excel.
 - Warna lime (`izintelat-bg` / `izintelat-fg`, batang `bar-izintelat`). Tidak ada di desain `Ui/`.
+
+### Warna utama oranye (17 Des 2026)
+
+- Warna utama (`primary`) diganti dari hijau teal ke oranye: `#EA580C`, hover `#C2410C`. Warna netral (latar, garis, teks) ikut bernuansa hangat. Desain `Ui/` tetap hijau dan hanya jadi acuan tata letak.
+- Warna status tidak ikut oranye: tepat waktu tetap hijau (`ok-bg` / `ok-fg`), batang persen >= 85% hijau (`bar-good`), supaya tidak tertukar dengan telat (kuning).
+- Versi hijau disimpan di branch `backup`.
 
 ### Lebar halaman di PC
 

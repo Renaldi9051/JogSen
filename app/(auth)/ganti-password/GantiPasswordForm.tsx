@@ -10,7 +10,7 @@ const input =
 function Rule({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
     <li className="flex items-center gap-2">
-      {ok ? <CheckIcon className="text-[#15803D]" /> : <CircleIcon className="text-[#8A9A99]" />}
+      {ok ? <CheckIcon className="text-success" /> : <CircleIcon className="text-placeholder" />}
       <span>{children}</span>
       <span className="sr-only">{ok ? "(terpenuhi)" : "(belum)"}</span>
     </li>
@@ -55,7 +55,7 @@ export function GantiPasswordForm() {
         />
       </label>
 
-      <ul className="flex flex-col gap-2 rounded-[14px] bg-card px-4 py-3.5 text-[13px] text-[#3F4D52] lg:bg-container">
+      <ul className="flex flex-col gap-2 rounded-[14px] bg-card px-4 py-3.5 text-[13px] text-body lg:bg-container">
         <Rule ok={longEnough}>Minimal 8 karakter</Rule>
         <Rule ok={mixed}>Ada huruf dan angka</Rule>
         <Rule ok={same}>Kedua password sama</Rule>

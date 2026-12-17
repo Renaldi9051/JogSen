@@ -1,32 +1,32 @@
 @import "tailwindcss";
 
-/* Design tokens (lihat Ui/ dan instruksi proyek). */
+/* Design tokens. Desain Ui/ berwarna hijau; warna utama diganti oranye (17 Des 2026). */
 @theme inline {
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
 }
 
 @theme {
-  --color-primary: #0f766e;
-  --color-primary-hover: #0b5a54;
-  --color-ink: #1c2b2a;
-  --color-ink-hover: #2a3d3b;
-  --color-muted: #56656a;
-  --color-body: #3f4d52; /* teks keterangan di kartu */
-  --color-placeholder: #8a9a99;
-  --color-outer: #e9eeec; /* background luar (PC) */
-  --color-container: #f7f9f8;
-  --color-mobile: #f4f7f6; /* background layar HP */
+  --color-primary: #ea580c;
+  --color-primary-hover: #c2410c;
+  --color-ink: #292524;
+  --color-ink-hover: #3b3330;
+  --color-muted: #6b6058;
+  --color-body: #4a413b; /* teks keterangan di kartu */
+  --color-placeholder: #a39589;
+  --color-outer: #f1ece8; /* background luar (PC) */
+  --color-container: #faf7f5;
+  --color-mobile: #f7f3f0; /* background layar HP */
   --color-card: #ffffff;
-  --color-line: #dce3e0;
-  --color-line-soft: #e7ecea;
-  --color-divider: #eef2f1; /* garis pemisah di dalam kartu, track progress */
-  --color-thead: #f3f6f5;
-  --color-panel: #f1f5f4; /* kartu kecil di sidebar */
-  --color-avatar: #e3efec;
+  --color-line: #e7dfd9;
+  --color-line-soft: #efe9e4;
+  --color-divider: #f4efeb; /* garis pemisah di dalam kartu, track progress */
+  --color-thead: #f7f2ee;
+  --color-panel: #f5efea; /* kartu kecil di sidebar */
+  --color-avatar: #ffedd5;
 
   /* Chip status: bg / teks */
-  --color-ok-bg: #ddf1ec;
-  --color-ok-fg: #0f5f58;
+  --color-ok-bg: #dcfce7; /* Tepat waktu: hijau, terpisah dari warna utama oranye */
+  --color-ok-fg: #166534;
   --color-late-bg: #fef3c7;
   --color-late-fg: #92400e;
   --color-check-bg: #ede9fe;
@@ -45,7 +45,8 @@
   --color-danger: #be123c;
   --color-danger-line: #fbd0d6;
   --color-success: #15803d;
-  /* Batang persen kehadiran (desain Rekap Absen): >= 85% primary, >= 75% kuning, sisanya merah */
+  /* Batang persen kehadiran (desain Rekap Absen): >= 85% hijau, >= 75% kuning, sisanya merah */
+  --color-bar-good: #16a34a;
   --color-bar-warn: #f59e0b;
   --color-bar-bad: #e11d48;
   --color-bar-check: #7c3aed;

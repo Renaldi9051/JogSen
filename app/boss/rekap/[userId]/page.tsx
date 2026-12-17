@@ -157,7 +157,7 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
           <CardHeader title={`Ringkasan ${user.name}`} />
           <div className="grid grid-cols-6 gap-1.5 lg:gap-2.5">
             {[
-              { n: s.tepat, label: "Hadir", track: "bg-[#E3F2EE]", bar: "bg-primary" },
+              { n: s.tepat, label: "Hadir", track: "bg-[#DCFCE7]", bar: "bg-bar-good" },
               { n: s.telat, label: "Telat", track: "bg-[#FDF3DC]", bar: "bg-bar-warn" },
               { n: s.izinTelat, label: "Izin telat", track: "bg-[#ECFCCB]", bar: "bg-bar-izintelat" },
               { n: s.dicek, label: "Perlu dicek", track: "bg-[#EFEBFD]", bar: "bg-bar-check" },
@@ -303,7 +303,7 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
 
 function Tile({ icon, iconClass, n, label, className }: { icon: ReactNode; iconClass: string; n: number; label: string; className?: string }) {
   return (
-    <div className={cn("flex items-center gap-3 rounded-2xl bg-[#F5F8F7] p-3.5 lg:p-4", className)}>
+    <div className={cn("flex items-center gap-3 rounded-2xl bg-[#F8F4F1] p-3.5 lg:p-4", className)}>
       <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", iconClass)}>{icon}</span>
       <div>
         <div className="text-base font-bold lg:text-lg">{n} Hari</div>

@@ -251,7 +251,7 @@ export default async function BossDashboard() {
                     <div
                       className={cn(
                         "w-full rounded-t-[10px] rounded-b-[4px]",
-                        b.state === "persen" && ((b.persen ?? 0) >= 85 ? "bg-primary" : "bg-bar-warn"),
+                        b.state === "persen" && ((b.persen ?? 0) >= 85 ? "bg-bar-good" : "bg-bar-warn"),
                         b.state === "berjalan" && "border-2 border-dashed border-line bg-thead",
                         (b.state === "libur" || b.state === "nanti" || b.state === "kosong") && "bg-divider",
                       )}

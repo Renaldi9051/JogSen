@@ -20,7 +20,7 @@ export default async function GantiPasswordPage() {
   return (
     <div className="flex min-h-dvh flex-1 bg-mobile lg:items-center lg:justify-center lg:bg-outer lg:p-6">
       <main className="flex w-full flex-1 flex-col gap-5 px-6 pt-14 pb-8 lg:max-w-[440px] lg:flex-none lg:rounded-card lg:bg-card lg:p-10">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ok-bg text-primary">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-avatar text-primary">
           <LockIcon />
         </div>
         <div>

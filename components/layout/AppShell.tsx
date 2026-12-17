@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 
 /**
  * Kerangka halaman setelah login.
- * - PC (>= 1024px): latar luar #E9EEEC, container #F7F9F8 radius 24px selebar layar, sidebar kiri.
+ * - PC (>= 1024px): latar luar #F1ECE8, container #FAF7F5 radius 24px selebar layar, sidebar kiri.
  *   (Desain membatasi 1392px; diputuskan penuh selebar layar, 11 Des 2026.)
- * - HP: latar #F4F7F6, bottom tab bar tetap di bawah.
+ * - HP: latar #F7F3F0, bottom tab bar tetap di bawah.
  */
 export function AppShell({ sidebar, tabBar, children }: { sidebar: ReactNode; tabBar: ReactNode; children: ReactNode }) {
   return (

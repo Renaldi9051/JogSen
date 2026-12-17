@@ -15,7 +15,7 @@ export function TempPasswordBox({ title, password }: { title: string; password: 
     }
   }
   return (
-    <div role="status" className="flex flex-col gap-2.5 rounded-[14px] border border-[#CDE7E0] bg-[#F1F8F6] p-4">
+    <div role="status" className="flex flex-col gap-2.5 rounded-[14px] border border-[#BBF7D0] bg-[#F0FDF4] p-4">
       <div className="text-sm font-semibold text-ok-fg">{title}</div>
       <div className="text-xs text-muted">Password sementara</div>
       <div className="flex items-center gap-2">

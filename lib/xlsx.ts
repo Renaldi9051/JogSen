@@ -26,8 +26,8 @@ export type Sheet = {
 // ---------------------------------------------------------------- styles
 // Warna sama dengan app/globals.css.
 const C = {
-  primary: "0F766E", line: "DCE3E0", muted: "56656A", thead: "F3F6F5",
-  okBg: "DDF1EC", okFg: "0F5F58", lateBg: "FEF3C7", lateFg: "92400E",
+  primary: "EA580C", line: "E7DFD9", muted: "6B6058", thead: "F7F2EE",
+  okBg: "DCFCE7", okFg: "166534", lateBg: "FEF3C7", lateFg: "92400E",
   checkBg: "EDE9FE", checkFg: "5B21B6", absentBg: "FFE4E6", absentFg: "9F1239",
   izinBg: "E0F2FE", izinFg: "075985", izinTelatBg: "ECFCCB", izinTelatFg: "3F6212", inactiveBg: "E8ECEF", inactiveFg: "475569",
 };

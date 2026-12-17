@@ -34,7 +34,7 @@ export function FlagNote({ flags, reviewStatus }: { flags: string[]; reviewStatu
 /** Warna persen kehadiran (desain Rekap Absen). */
 export function pctColor(p: number | null) {
   if (p === null) return "bg-line";
-  return p >= 85 ? "bg-primary" : p >= 75 ? "bg-bar-warn" : "bg-bar-bad";
+  return p >= 85 ? "bg-bar-good" : p >= 75 ? "bg-bar-warn" : "bg-bar-bad";
 }
 
 export function PctBar({ persen, className }: { persen: number | null; className?: string }) {

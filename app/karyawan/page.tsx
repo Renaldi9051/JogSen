@@ -192,7 +192,7 @@ export default async function KaryawanBeranda() {
             </h2>
             <div className="grid grid-cols-3 gap-2.5 xl:grid-cols-5">
               {[
-                { n: bulan.tepat, label: "Tepat waktu", bg: "bg-[#F1F8F6]" },
+                { n: bulan.tepat, label: "Tepat waktu", bg: "bg-[#F0FDF4]" },
                 { n: bulan.telat, label: "Telat", bg: "bg-[#FFF8E6]" },
                 { n: bulan.izinTelat, label: "Izin telat", bg: "bg-[#F7FEE7]" },
                 {
