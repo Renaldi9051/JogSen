@@ -668,14 +668,14 @@ Disepakati 11 Des 2026, setelah mencocokkan ACUAN dengan desain di `Ui/`. Kalau 
 
 ### Model `Setting` (satu baris)
 
-Bisa diubah boss lewat halaman Pengaturan dan Jaringan & Lokasi. Nilai di `.env` (`JAM_MASUK`, `TOLERANSI_MENIT`, `OFFICE_LAT`, `OFFICE_LNG`, `OFFICE_RADIUS_M`) hanya dipakai sebagai default saat seed. Setelah itu kode membaca dari `Setting`, bukan dari env.
+Bisa diubah boss lewat halaman Pengaturan dan Lokasi Kantor. Nilai di `.env` (`JAM_MASUK`, `TOLERANSI_MENIT`, `OFFICE_RADIUS_M`) hanya dipakai sebagai default saat seed. Setelah itu kode membaca dari `Setting`, bukan dari env.
 
 | Field | Default |
 |---|---|
 | `jamMasuk` | `08:00` (dari env) |
 | `toleransiMenit` | `15` (dari env) |
 | `hariKerja` | `[1,2,3,4,5]` (1 = Senin … 7 = Minggu) |
-| `officeLat`, `officeLng`, `officeRadiusM` | dari env |
+| `officeRadiusM` | dari env |
 | `laporanWajib` | `true` |
 | `batasLaporan` | `17:00` |
 
@@ -684,7 +684,6 @@ Bisa diubah boss lewat halaman Pengaturan dan Jaringan & Lokasi. Nilai di `.env`
 - `User.jabatan`: diisi boss saat membuat akun.
 - `User.deviceLabel` (mis. "Chrome di Android", diambil dari User-Agent saat perangkat dikunci) dan `User.deviceRegisteredAt`. Keduanya dikosongkan saat reset perangkat.
 - `User.lastLoginAt`: untuk status "Belum login" di Kelola Karyawan.
-- `OfficeIp.lastUsedAt`: diisi setiap absen berhasil dari IP tersebut (kolom "Terakhir dipakai").
 
 ### Keputusan boss untuk absen "Perlu dicek"
 
@@ -698,10 +697,35 @@ Bisa diubah boss lewat halaman Pengaturan dan Jaringan & Lokasi. Nilai di `.env`
 ### Laporan progress
 
 - Satu laporan per hari: `@@unique([userId, date])`.
+- **Format laporan** (16 Des 2026), mengganti judul + detail:
+  - Empat bagian: **Pekerjaan**, **Progress**, **Kendala**, **Rencana ke depan**. Kendala boleh kosong (tampil "Tidak ada"); tiga lainnya wajib. Maks. 2000 karakter per bagian.
+  - Tiap baris yang diketik = satu poin. Tanda `-`, `•`, `*` di awal baris dibuang saat ditampilkan.
+  - Kolom DB: `title` → `pekerjaan`, `content` → `progress` (diganti nama, laporan lama tetap ada), ditambah `kendala` dan `rencana`.
+  - Daftar ringkas (dashboard, laporan sebelumnya, kolom tabel detail) memakai poin pekerjaan pertama + "(+N)".
+  - File Excel per karyawan: empat kolom terpisah, isi "- poin" per baris.
 - **Edit hanya sampai batas jam** (`Setting.batasLaporan`, batasnya sendiri masih boleh). Setelah lewat batas, laporan yang sudah dikirim **terkunci**: form jadi hanya-baca dan server menolak update dengan pesan "Laporan sudah terkunci karena lewat batas HH.mm.".
 - **Belum pernah kirim** sampai lewat batas: masih boleh kirim, tetapi ditandai terlambat (`ProgressReport.isLate = true`). Sisi boss menampilkan chip "Terlambat". Karena edit hanya bisa sebelum batas, `isLate` ditentukan sekali saat laporan pertama dikirim.
-- Laporan hanya bisa diisi kalau karyawan sudah absen hari itu. Kalau belum, form dinonaktifkan dengan pesan "Absen dulu sebelum mengisi laporan".
+- Laporan hanya bisa diisi kalau karyawan sudah absen hari itu. Kalau belum, form dinonaktifkan dengan pesan "Absen dulu sebelum mengisi laporan". Pengecualian: karyawan yang **Izin** tetap wajib mengisi laporan tanpa absen (lihat "Izin / sakit" di bagian 15).
 - Kalau `laporanWajib` false, daftar "Belum mengisi" disembunyikan.
+
+### Absen hanya berdasarkan lokasi (16 Des 2026)
+
+- **Cek IP / WiFi kantor dihapus total**. Ini mengganti alur di bagian 2, baris "Cek IP" di bagian 4, bagian 5, contoh kode `isOfficeIp` / `officeIp`, dan semua keputusan IP kantor sebelumnya (konfirmasi, kedaluwarsa 14 hari).
+- Absen diterima kalau: hari kerja, belum absen/izin, akurasi GPS cukup, dan jarak ke titik kantor ≤ radius. Pola fake GPS tetap hanya mengisi `flags` ("Perlu dicek").
+- Yang dihapus:
+  - model `OfficeIp` dan kolom `Attendance.checkInIp`
+  - tombol "Jadikan IP ini IP kantor" (sidebar, halaman Lainnya, halaman lokasi)
+  - baris "WiFi kantor terdeteksi" di beranda karyawan
+  - IP localhost di `seed:dev`
+- Halaman boss "Jaringan & Lokasi" diganti menjadi **Lokasi Kantor** (`/boss/lokasi`). Kartu bawah sidebar boss merangkum "Absen berbasis lokasi" + radius.
+- `getClientIp()` tetap ada, **hanya** untuk rate limit login (email + IP).
+
+### Titik kantor dikunci (15 Des 2026)
+
+- Titik kantor **dikunci di kode**: `OFFICE_LOCATION` di `lib/office.ts`, yaitu Pelatihan Drone Jogja / Indonesia Drone Training Center, `7°43'49.7"S 110°21'39.7"E` = **-7.730472, 110.361028**.
+- Tidak bisa diubah dari aplikasi maupun `.env`. Kolom `Setting.officeLat` / `officeLng` dan env `OFFICE_LAT` / `OFFICE_LNG` dihapus. Ini mengganti contoh `OFFICE_LAT` / `OFFICE_LNG` di bagian sebelumnya.
+- Halaman Lokasi Kantor (`/boss/lokasi`) hanya **menampilkan** koordinat. Boss tetap bisa mengubah **radius** (20–2000 m). Tombol "Pakai lokasi saya sekarang" dihapus.
+- Kalau kantor pindah, ubah konstanta itu di kode lalu deploy ulang.
 
 ### Peta lokasi kantor
 
@@ -716,6 +740,52 @@ Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke ko
 - **Hari ini di rekap**: hari ini baru dihitung sebagai hari kerja (penyebut persentase kehadiran) kalau karyawan **sudah absen**. Kalau belum, hari ini tampil "Belum absen" dan tidak dihitung "Tidak hadir", supaya persentase tidak turun sejak pagi. Hari sebelum akun dibuat juga tidak dihitung.
 - Perhitungan ini hanya ada di **satu fungsi**, `summarize()` di `lib/rekap.ts` (dengan `workDaysBetween()` dari `lib/workday.ts`). Riwayat karyawan dan rekap boss memakai fungsi yang **sama**, jangan dihitung ulang terpisah.
 
+### Halaman boss (fase 5)
+
+- **Nonaktifkan akun**: diisi `User.deactivatedAt` (dikosongkan saat diaktifkan lagi). Rekap karyawan itu berhenti di tanggal tersebut, supaya karyawan yang sudah resign tidak terus dihitung "tidak hadir". Reset password, reset perangkat, nonaktifkan, dan aktifkan lagi semuanya lewat konfirmasi.
+- **Sah / Tolak**: ada di dashboard dan detail karyawan. Boss melihat alasan `flags`. "Tolak" memakai konfirmasi; absen yang ditolak tampil "Ditolak" di sisi boss.
+- **Unduh rekap**: file **Excel asli `.xlsx`** (16 Des 2026, mengganti CSV 11 Des). CSV `;` tidak terbagi kolom di Excel yang memakai pemisah koma.
+  - Dibuat oleh `lib/xlsx.ts` **tanpa library**: zip lewat `zlib` bawaan Node. `exceljs` ditolak karena membawa celah keamanan level high dan sudah tidak dirawat.
+  - Sudah tertata: judul + keterangan, header hijau tebal, border, lebar kolom, persen berformat `0%`, sel Status berwarna sama dengan chip.
+  - Rekap bulanan semua karyawan: tanpa freeze panes (di Excel 365 panel beku memunculkan pita hitam + judul dobel saat digulir ke atas). Rekap harian per karyawan: blok ringkasan + tabel harian, termasuk alasan "Perlu dicek" dan sakit/izin.
+  - Teks ditulis sebagai inline string, jadi isi buatan pengguna tidak pernah dijalankan sebagai formula.
+- **Detail karyawan**: bagian atas mengikuti desain (profil, 4 angka, hari kerja, tingkat kehadiran 3 bulan terakhir, ringkasan). Bagian bawah **diganti** dengan daftar absen harian karyawan itu di bulan terpilih (jam, jarak, status, alasan flags, Sah/Tolak) dan laporan progress-nya bulan itu. Tabel "Absen Hari Ini" semua karyawan dan kalimat analisis otomatis di desain tidak dibuat.
+- **Kalender kehadiran** di detail karyawan (16 Des 2026), di atas daftar absen harian. Satu kotak per tanggal, warnanya sama dengan chip status: tepat (hijau), telat (kuning), perlu dicek (ungu), tidak hadir/ditolak (merah), sakit/izin (biru, huruf S/I di HP), libur (abu-abu + keterangan). Hari ini diberi garis tepi. Status diambil dari baris `summarize()`, tidak dihitung ulang. Keterangan warna dilengkapi jumlah harinya. Tombol ‹ › di judul kalender pindah ke bulan sebelum/sesudah (mengganti `?bulan=` seluruh halaman, lalu menggulir ke kalender). Batasnya bulan akun dibuat sampai bulan ini.
+- **Grafik "Kehadiran Minggu Ini"**: hari yang sudah lewat memakai persen dari `summarize()`. Hari ini tampil "Berjalan" tanpa persen (angka hadir hari ini ada di kartu atas).
+- **Kartu "Hari kerja" di Rekap**: hari kerja sampai hari ini (penyebut persentase), dengan keterangan jumlah hari kerja sebulan penuh.
+- **Rumus kehadiran**: (tepat + telat + perlu dicek) / hari kerja yang dihitung. "Perlu dicek" tetap hadir sampai boss memutuskan; ditolak = tidak hadir.
+- **Pengaturan**: kartu "Laporan Progress" diberi tombol simpan sendiri. Kartu **Hari Libur** (tambah/hapus, tanggal + keterangan) ada di halaman ini. Batas nilai: toleransi 0–240 menit, radius 20–2000 m, minimal satu hari kerja. Mengubah hari kerja ikut mengubah hitungan rekap bulan-bulan sebelumnya (hari kerja tidak disimpan per tanggal).
+
+### Izin / sakit (11 Des 2026)
+
+- Model `Izin`: `userId`, `date` (`"YYYY-MM-DD"` WIB), `jenis` (`SAKIT | IZIN`), `alasan` (wajib, maks. 500 karakter), `createdAt`. Unik per `[userId, date]`.
+- **Karyawan mengajukan sendiri** dari beranda (kartu "Tidak bisa masuk hari ini?"). **Hanya untuk hari ini**, tanpa lampiran.
+- **Langsung berlaku**, tanpa persetujuan boss. Tidak bisa diubah atau dibatalkan.
+- Ditolak server kalau: bukan hari kerja, **sudah absen**, atau sudah izin hari ini. Sebaliknya, **setelah izin tidak bisa absen** hari itu.
+- **Laporan (16 Des 2026)**: **Sakit** tidak perlu laporan (form dinonaktifkan: "Kamu tercatat sakit hari ini, tidak perlu mengisi laporan"). **Izin** tetap **wajib** mengisi laporan walau tidak absen, dengan batas jam dan aturan terlambat/terkunci yang sama, dan ikut daftar "Belum mengisi" kalau belum.
+- **Rekap** (tetap lewat `summarize()`): hari izin tampil "Sakit" / "Izin", **tidak dihitung "Tidak hadir"**, tetapi **tetap dihitung hari kerja** dan **tidak menambah kehadiran**. Jadi persentase kehadiran = kehadiran nyata: hadir / hari kerja, dan hari sakit/izin ikut di penyebut. Hari ini ikut dihitung begitu karyawan izin, sama seperti sudah absen.
+- Karyawan melihat izinnya sendiri (jenis + alasan) di beranda dan riwayat, plus angka "Sakit / izin".
+- Boss melihat izin di:
+  - dashboard (kartu "Sakit / izin" + baris di Absen Hari Ini, dengan alasan)
+  - halaman Laporan (kartu "Sakit / Izin" per tanggal; yang sakit tidak masuk daftar "Belum mengisi", yang izin masuk)
+  - Rekap (kolom Sakit dan Izin)
+  - detail karyawan (angka + alasan per hari)
+  - kedua file Excel
+- Chip warna biru (`izin-bg` / `izin-fg`). Tidak ada di desain `Ui/`.
+
+### Izin telat (16 Des 2026)
+
+- `JenisIzin` ditambah `TELAT`. Tetap satu izin per hari (unik `[userId, date]`), diajukan dari kartu yang sama ("Tidak bisa masuk atau datang telat?"), hanya alasan (tanpa perkiraan jam), langsung berlaku, tidak bisa dibatalkan.
+- **Hanya bisa diajukan sebelum jam masuk** (`Setting.jamMasuk`, jam server WIB). Lewat jam masuk pilihan ini hilang dari form dan ditolak server.
+- Berbeda dengan sakit/izin: karyawan **tetap wajib absen** saat tiba dan **tetap wajib mengisi laporan** (ikut daftar "Belum mengisi" kalau belum).
+- **Rekap**: absen telat di hari yang sudah izin telat tampil status sendiri **"Izin telat"** (`izinTelat`), dihitung **hadir**, dan **tidak masuk hitungan Telat**. Kalau ternyata datang tepat waktu, tetap "Tepat waktu". Perlu dicek / ditolak tetap berlaku seperti biasa. Izin telat tanpa absen: hari ini "Izin telat · belum tiba" (tetap dihitung belum absen), hari yang sudah lewat "Tidak hadir".
+- Tampil di: beranda + riwayat karyawan, dashboard boss (chip "+N izin telat" di kartu Telat), Rekap (kolom Izin telat, catatan di kartu Total telat), detail karyawan (angka, batang, kalender, alasan per hari), dan kedua file Excel.
+- Warna lime (`izintelat-bg` / `izintelat-fg`, batang `bar-izintelat`). Tidak ada di desain `Ui/`.
+
+### Lebar halaman di PC
+
+- Kerangka halaman memenuhi lebar layar. Batas `max-width: 1392px` di desain `Ui/` tidak dipakai (11 Des 2026).
+
 ### Input jam
 
 - Semua input jam (jam masuk, batas laporan) memakai teks `HH:mm`, bukan `type="time"`, supaya selalu 24 jam. Wajib `00:00` sampai `23:59`.
@@ -723,7 +793,7 @@ Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke ko
 
 ### Data uji development
 
-- `npm run seed:dev`: seed utama + 2 karyawan uji (`rina@kantor.test`, `dimas@kantor.test`, password `Karyawan123`) + `127.0.0.1` dan `::1` di `OfficeIp`. Menolak jalan kalau `NODE_ENV=production`.
+- `npm run seed:dev`: seed utama + 2 karyawan uji (`rina@kantor.test`, `dimas@kantor.test`, password `Karyawan123`). Menolak jalan kalau `NODE_ENV=production`.
 
 ### Catatan terbuka
 
