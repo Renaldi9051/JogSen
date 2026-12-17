@@ -1,5 +1,6 @@
 import { requirePage } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { bisaLaporan } from "@/lib/rekap";
 import { getSetting } from "@/lib/setting";
 import { isReportLate, todayWIB } from "@/lib/time";
 import { fmtHariTanggal, fmtHariTanggalPanjang, fmtHHMM, fmtJam } from "@/lib/format";
@@ -7,6 +8,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
 import { LaporanForm } from "@/components/karyawan/LaporanForm";
+import { ringkasLaporan } from "@/lib/laporan";
 
 // Desain: Ui/KARYAWAN "Laporan progress karyawan" (PC) dan "Laporan progress (HP)".
 export default async function LaporanPage() {
@@ -16,14 +18,15 @@ export default async function LaporanPage() {
   const batas = fmtHHMM(setting.batasLaporan);
   const lewatBatas = isReportLate(new Date(), setting.batasLaporan);
 
-  const [absen, report, sebelumnya] = await Promise.all([
+  const [absen, izin, report, sebelumnya] = await Promise.all([
     db.attendance.findUnique({ where: { userId_date: { userId: me.id, date: today } }, select: { id: true } }),
-    db.progressReport.findUnique({ where: { userId_date: { userId: me.id, date: today } }, select: { title: true, content: true, isLate: true } }),
+    db.izin.findUnique({ where: { userId_date: { userId: me.id, date: today } }, select: { jenis: true } }),
+    db.progressReport.findUnique({ where: { userId_date: { userId: me.id, date: today } }, select: { pekerjaan: true, progress: true, kendala: true, rencana: true, isLate: true } }),
     db.progressReport.findMany({
       where: { userId: me.id, date: { lt: today } },
       orderBy: { date: "desc" },
       take: 10,
-      select: { id: true, date: true, title: true, createdAt: true },
+      select: { id: true, date: true, pekerjaan: true, createdAt: true },
     }),
   ]);
 
@@ -57,10 +60,11 @@ export default async function LaporanPage() {
             </div>
           )}
           <LaporanForm
-            disabled={!absen}
+            disabled={!bisaLaporan(Boolean(absen), izin)}
+            disabledMsg={izin?.jenis === "SAKIT" ? "Kamu tercatat sakit hari ini, tidak perlu mengisi laporan" : undefined}
             locked={Boolean(report) && lewatBatas}
             batas={batas}
-            initial={report ? { title: report.title, content: report.content } : undefined}
+            initial={report ?? undefined}
           />
         </Card>
 
@@ -78,7 +82,7 @@ export default async function LaporanPage() {
                   <span className="text-xs text-muted">
                     {fmtHariTanggal(r.date)} · {fmtJam(r.createdAt)}
                   </span>
-                  <span className="text-sm font-semibold">{r.title}</span>
+                  <span className="text-sm font-semibold">{ringkasLaporan(r)}</span>
                 </li>
               ))}
             </ul>

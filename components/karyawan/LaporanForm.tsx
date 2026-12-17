@@ -1,26 +1,30 @@
 "use client";
 import { startTransition, useActionState } from "react";
 import { simpanLaporan, type LaporanState } from "@/app/actions/laporan";
-import { Field, Input, Textarea } from "@/components/ui/Field";
+import { Field, Textarea } from "@/components/ui/Field";
+import { BAGIAN, MAX_BAGIAN, type IsiLaporan } from "@/lib/laporan";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/FormError";
 
 /**
  * Form laporan hari ini (server tetap memvalidasi semuanya).
- * - `disabled`: belum absen.
+ * - `disabled`: belum absen (atau izin hari ini, pesan dari `disabledMsg`).
  * - `locked`: laporan sudah dikirim dan sudah lewat batas jam, jadi hanya bisa dibaca.
  * Kalau laporan hari ini sudah ada, form terisi dan tombol jadi "Simpan perubahan".
+ * Format 4 bagian (ACUAN bagian 15); tiap baris yang diketik tampil sebagai satu poin.
  */
 export function LaporanForm({
   disabled,
+  disabledMsg = "Absen dulu sebelum mengisi laporan",
   locked,
   batas,
   initial,
 }: {
   disabled: boolean;
+  disabledMsg?: string;
   locked: boolean;
   batas: string;
-  initial?: { title: string; content: string };
+  initial?: IsiLaporan;
 }) {
   const [state, action, pending] = useActionState<LaporanState, FormData>(simpanLaporan, undefined);
   const sudah = Boolean(initial) || Boolean(state?.ok);
@@ -32,7 +36,7 @@ export function LaporanForm({
       // isi laporan yang sudah diketik tidak hilang. Tanpa JS, `action` tetap jalan.
       onSubmit={(e) => {
         e.preventDefault();
-        if (locked) return; // Enter di input judul tetap memicu submit walau tombol disembunyikan
+        if (locked) return;
         const fd = new FormData(e.currentTarget);
         startTransition(() => action(fd));
       }}
@@ -40,7 +44,7 @@ export function LaporanForm({
     >
       {disabled && (
         <div role="status" className="rounded-control bg-absent-bg px-4 py-3 text-sm font-medium text-absent-fg">
-          Absen dulu sebelum mengisi laporan
+          {disabledMsg}
         </div>
       )}
       {locked && (
@@ -49,29 +53,29 @@ export function LaporanForm({
         </div>
       )}
       <fieldset disabled={disabled || pending} className="flex flex-col gap-4">
-        <Field label="Judul pekerjaan">
-          <Input
-            name="title"
-            required
-            maxLength={150}
-            defaultValue={initial?.title}
-            readOnly={locked}
-            placeholder="Contoh: Rekap surat masuk minggu ke-2"
-            className="h-12"
-          />
-        </Field>
-        <Field label="Detail progress">
-          <Textarea
-            name="content"
-            required
-            maxLength={5000}
-            rows={8}
-            defaultValue={initial?.content}
-            readOnly={locked}
-            placeholder="Apa yang sudah selesai, apa yang masih berjalan, dan kendalanya"
-            className="min-h-36 lg:min-h-48"
-          />
-        </Field>
+        {BAGIAN.map((b) => (
+          <Field
+            key={b.key}
+            label={
+              <span>
+                {b.label}
+                {!b.wajib && <span className="font-normal text-muted"> (opsional)</span>}
+              </span>
+            }
+            hint={locked ? undefined : "Satu poin per baris."}
+          >
+            <Textarea
+              name={b.key}
+              required={b.wajib}
+              maxLength={MAX_BAGIAN}
+              rows={3}
+              defaultValue={initial?.[b.key]}
+              readOnly={locked}
+              placeholder={b.placeholder}
+              className="min-h-24"
+            />
+          </Field>
+        ))}
       </fieldset>
 
       <FormError message={state?.error} />
