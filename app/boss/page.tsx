@@ -8,6 +8,7 @@ import { dayKind, isTidakMasuk, izinSelect, type DayRow } from "@/lib/rekap";
 import { attBossSelect, kehadiranMingguIni } from "@/lib/boss";
 import { fmtHariPendek, fmtHHMM, fmtJam, fmtJarak, fmtTanggalPanjang } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { Logo } from "@/components/Logo";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
@@ -75,6 +76,7 @@ export default async function BossDashboard() {
 
   return (
     <>
+      <Logo className="lg:hidden" />
       <PageHeader
         title={
           <>

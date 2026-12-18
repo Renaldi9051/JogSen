@@ -7,6 +7,7 @@ import { bisaLaporan, isTidakMasuk, kindOf } from "@/lib/rekap";
 import { attSelect, ringkasanBulanKaryawan } from "@/lib/karyawan";
 import { fmtBulan, fmtHHMM, fmtJam, fmtTanggalPanjang } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { Logo } from "@/components/Logo";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
 import { ButtonLink } from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
@@ -139,6 +140,7 @@ export default async function KaryawanBeranda() {
 
   return (
     <>
+      <Logo className="lg:hidden" />
       <PageHeader
         title={`Halo, ${me.name.split(" ")[0]}`}
         subtitle={`${fmtTanggalPanjang(now)} · Jam masuk ${fmtHHMM(setting.jamMasuk)}`}

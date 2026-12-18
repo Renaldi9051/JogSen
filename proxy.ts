@@ -49,6 +49,7 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Semua path kecuali aset statis Next dan file ber-ekstensi (favicon, gambar, dll.).
-  matcher: ["/((?!_next/static|_next/image|.*\\.[a-zA-Z0-9]+$).*)"],
+  // Semua path kecuali aset statis Next, ikon iPhone (/apple-icon, tanpa ekstensi)
+  // dan file ber-ekstensi (icon.svg, gambar, dll.).
+  matcher: ["/((?!_next/static|_next/image|apple-icon|.*\\.[a-zA-Z0-9]+$).*)"],
 };

@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth";
 import { LockIcon } from "@/components/icons";
 import { GantiPasswordForm } from "./GantiPasswordForm";
 
-export const metadata: Metadata = { title: "Buat password baru · Absensi" };
+export const metadata: Metadata = { title: "Buat password baru · JogSen" };
 
 // Desain: Ui/LOGIN "Buat password baru (HP)". Di PC ditampilkan sebagai kartu di tengah.
 export default async function GantiPasswordPage() {

@@ -9,8 +9,8 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Absensi",
-  description: "Absensi dan laporan progress karyawan",
+  title: "JogSen",
+  description: "Jogja Creative Pro Absen: absensi dan laporan progress karyawan",
 };
 
 export const viewport: Viewport = {
