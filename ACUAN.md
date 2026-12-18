@@ -718,7 +718,7 @@ Bisa diubah boss lewat halaman Pengaturan dan Lokasi Kantor. Nilai di `.env` (`J
   - baris "WiFi kantor terdeteksi" di beranda karyawan
   - IP localhost di `seed:dev`
 - Halaman boss "Jaringan & Lokasi" diganti menjadi **Lokasi Kantor** (`/boss/lokasi`). Kartu bawah sidebar boss merangkum "Absen berbasis lokasi" + radius.
-- `getClientIp()` tetap ada, **hanya** untuk rate limit login (email + IP).
+- `getClientIp()` tetap ada, **hanya** untuk rate limit login (username + IP).
 
 ### Titik kantor dikunci (15 Des 2026)
 
@@ -825,6 +825,8 @@ Mengikuti bagian 10, dengan penyesuaian berikut (langkah lengkap di `README.md`)
 - **docker-compose.yml**: nama project `absensi` (terpisah dari compose dev). Password DB diambil dari `POSTGRES_PASSWORD` di `.env` (bukan ditulis di file compose) dan harus sama dengan password di `DATABASE_URL`. App menunggu DB sehat (`healthcheck` + `depends_on: service_healthy`).
 - **`.dockerignore`**: `.env`, `Ui/`, `.git`, `node_modules`, `.next` tidak ikut ke build.
 - **Langkah deploy bagian 10 nomor 6** ("Jadikan IP ini IP kantor") tidak berlaku lagi: absen hanya berbasis lokasi.
+- **Setup VPS dan deploy otomatis (18 Des 2026)**: `scripts/setup-vps.sh` (sekali, di VPS: Docker, Nginx, Certbot, ufw, swap, user `deploy`, `.env` acak, kunci SSH GitHub Actions). Setiap push ke `main`, `.github/workflows/deploy.yml` menjalankan lint + build, lalu SSH ke VPS menjalankan `scripts/deploy.sh` (git reset ke `origin/main`, build, `migrate deploy`, ganti container, cek `/login`). Kunci SSH GitHub dibatasi `command=` di `authorized_keys` hanya untuk `deploy.sh`. Port app bisa diubah lewat `APP_PORT` di `.env` (default 3000). Langkah lengkap di `README.md`.
+- **Login pakai username, email dihapus (18 Des 2026)**: menggantikan semua bagian yang memakai email (bagian 2, 4, 5, 9, `.env`). Username diketik `@nama`: wajib diawali `@`, huruf kecil, angka, titik, atau garis bawah, tanpa spasi, 3–30 karakter setelah `@` (`lib/username.ts`). Disimpan di kolom `User.username` (unik) tanpa `@`, ditampilkan dengan `@`. Format salah ditolak dengan pesan format; pesan "Username atau password salah" tetap sama untuk username tidak terdaftar dan password salah. Rate limit tetap 5 gagal per (username + IP) dan 20 per username, tanpa limit per IP saja. Boss membuat akun dengan nama + username; username tidak bisa diubah setelah dibuat. Akun boss dari `BOSS_USERNAME` di `.env` (default `boss`, login `@boss`), menggantikan `BOSS_EMAIL`. Kolom email dihapus dari database, form, tabel, dan Excel; akun lama diberi username dari bagian depan emailnya.
 
 ### Catatan terbuka
 

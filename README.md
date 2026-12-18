@@ -17,7 +17,7 @@ npx prisma db seed          # akun boss + pengaturan default dari .env
 npm run dev                 # http://localhost:3000
 ```
 
-Login boss memakai `BOSS_EMAIL` / `BOSS_PASSWORD` dari `.env`, lalu wajib ganti password.
+Login boss memakai username `@` + `BOSS_USERNAME` (default `@boss`) dan `BOSS_PASSWORD` dari `.env`, lalu wajib ganti password.
 
 Cek sebelum commit: `npm run lint` dan `npm run build`.
 
@@ -58,84 +58,82 @@ Catatan:
 
 ## Deploy (VPS)
 
-Docker Compose untuk aplikasi + PostgreSQL, Nginx dan HTTPS (Certbot) di **host**. Lihat juga ACUAN.md bagian 10 dan 15.
+Docker Compose untuk aplikasi + PostgreSQL, Nginx dan HTTPS (Certbot) di **host**. Setiap push ke `main` otomatis ter-deploy lewat GitHub Actions. Lihat juga ACUAN.md bagian 10 dan 15.
 
-Butuh di VPS: Docker + Compose plugin, Nginx, Certbot, Git. DNS subdomain: **record A saja** (tanpa AAAA).
+VPS: Ubuntu 22.04 / 24.04 atau Debian 12, akses root (sudo). DNS subdomain: **record A saja** (tanpa AAAA).
 
-### 1. Siapkan `.env`
+### 1. Setup VPS (sekali)
 
-```bash
-git clone <repo> absensi && cd absensi
-cp .env.example .env
-```
-
-Isi `.env`:
-
-- `POSTGRES_PASSWORD`: acak, huruf/angka saja (`node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"` atau `openssl rand -hex 24`).
-- `DATABASE_URL=postgresql://absensi:<POSTGRES_PASSWORD>@db:5432/absensi` (password sama dengan di atas, host `db`).
-- `SESSION_SECRET`: acak, minimal 32 karakter (`openssl rand -base64 32`).
-- `BOSS_EMAIL`, `BOSS_PASSWORD`: akun boss pertama (wajib ganti password saat login pertama).
-- `OFFICE_RADIUS_M`, `JAM_MASUK`, `TOLERANSI_MENIT`: default awal; nanti bisa diubah boss dari aplikasi.
-- Jangan isi `DEV_ALLOWED_ORIGINS` di produksi.
-
-Titik kantor tidak ada di `.env`: dikunci di `lib/office.ts` (`OFFICE_LOCATION`).
-
-### 2. Jalankan
+Login SSH ke VPS sebagai root / user sudo, lalu:
 
 ```bash
-docker compose up -d --build
-docker compose exec absensi npx prisma migrate deploy
-docker compose exec absensi npx prisma db seed
+curl -fsSL https://raw.githubusercontent.com/Renaldi9051/JogSen/main/scripts/setup-vps.sh -o setup-vps.sh
+sudo bash setup-vps.sh absensi.domainkantor.com
 ```
 
-Aplikasi hanya mendengar di `127.0.0.1:3000`; database tidak punya port ke luar. Seed aman diulang (data yang sudah ada tidak ditimpa).
+[`scripts/setup-vps.sh`](scripts/setup-vps.sh) memasang Docker, Nginx, Certbot, firewall (hanya SSH/HTTP/HTTPS), swap 2 GB kalau RAM kecil, membuat user `deploy`, clone repo ke `/home/deploy/absensi`, membuat `.env` dengan password acak, config Nginx, dan kunci SSH khusus GitHub Actions. Aman dijalankan ulang. Di akhir, skrip menampilkan nilai untuk langkah 2.
 
-### 3. Nginx + HTTPS
+Cek `.env` sebelum lanjut (`sudo nano /home/deploy/absensi/.env`), terutama `BOSS_USERNAME` (boss login dengan `@` + nilai ini). Titik kantor tidak ada di `.env`: dikunci di `lib/office.ts` (`OFFICE_LOCATION`).
 
-`/etc/nginx/sites-available/absensi`:
+### 2. GitHub Secrets
 
-```nginx
-server {
-    listen 80;
-    server_name absensi.domainkantor.com;
+Di repo GitHub: **Settings → Secrets and variables → Actions → New repository secret**, isi persis seperti yang ditampilkan skrip:
 
-    location / {
-        proxy_pass http://127.0.0.1:3000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $remote_addr;   # timpa, jangan sambung header dari client
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
+| Secret | Isi |
+|---|---|
+| `VPS_HOST` | IP VPS |
+| `VPS_PORT` | port SSH (biasanya `22`) |
+| `VPS_USER` | `deploy` |
+| `VPS_HOST_KEY` | `ssh-ed25519 AAAA...` (kunci host VPS, mencegah SSH ke server palsu) |
+| `VPS_SSH_KEY` | seluruh isi `sudo cat /root/jogsen-deploy-key`, termasuk baris `BEGIN`/`END` |
+
+Setelah `VPS_SSH_KEY` tersimpan, hapus file kuncinya di VPS: `sudo rm /root/jogsen-deploy-key`.
+
+Kunci itu hanya boleh menjalankan `scripts/deploy.sh` (dibatasi di `authorized_keys`), tidak bisa dipakai untuk shell biasa.
+
+### 3. Deploy pertama + akun boss
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/absensi /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
+sudo -iu deploy bash /home/deploy/absensi/scripts/deploy.sh
+sudo -iu deploy bash -c 'cd ~/absensi && docker compose exec absensi npx prisma db seed'
+sudo grep BOSS_ /home/deploy/absensi/.env    # username + password boss awal
+```
+
+### 4. HTTPS
+
+Setelah DNS mengarah ke IP VPS:
+
+```bash
 sudo certbot --nginx -d absensi.domainkantor.com
-sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable   # jangan buka 3000 / 5432
 ```
 
-HTTPS wajib: tanpa HTTPS browser menolak GPS dan cookie login (`secure`) tidak tersimpan.
+HTTPS wajib: tanpa HTTPS browser menolak GPS dan cookie login (`secure`) tidak tersimpan. Sertifikat diperpanjang otomatis oleh Certbot.
 
-### 4. Login pertama
+Boss lalu login, ganti password, cek halaman Lokasi Kantor dan Pengaturan, dan buat akun karyawan.
 
-Boss login pakai `BOSS_EMAIL` / `BOSS_PASSWORD`, ganti password, cek halaman Lokasi Kantor dan Pengaturan, lalu buat akun karyawan.
+### Deploy otomatis
 
-### Update aplikasi
+Setiap push ke `main` menjalankan [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 
-```bash
-git pull
-docker compose up -d --build
-docker compose exec absensi npx prisma migrate deploy
-```
+1. **Lint + build** di GitHub. Kalau gagal, VPS tidak disentuh.
+2. **Deploy**: SSH ke VPS dan menjalankan [`scripts/deploy.sh`](scripts/deploy.sh): `git reset` ke `origin/main`, build image baru (aplikasi lama tetap jalan selama build), `prisma migrate deploy`, ganti container, lalu cek `/login` merespons. Kalau tidak merespons, job ditandai gagal dan log aplikasi ditampilkan.
+
+Status dan log ada di tab **Actions** di GitHub. Deploy ulang tanpa push: Actions → Deploy → **Run workflow**. Deploy manual dari VPS: `sudo -iu deploy bash ~/absensi/scripts/deploy.sh`.
+
+Selama secrets belum diisi, job deploy hanya memberi peringatan dan dilewati (tidak gagal).
+
+Kode di VPS selalu disamakan dengan `main`: jangan mengedit file di `/home/deploy/absensi` langsung (kecuali `.env`), perubahan itu akan hilang saat deploy berikutnya.
 
 ### Backup database
 
 ```bash
+cd /home/deploy/absensi
 docker compose exec -T db pg_dump -U absensi -d absensi -Fc > backup-$(date +%F).dump
 # pulihkan:
 docker compose exec -T db pg_restore -U absensi -d absensi --clean --if-exists < backup-YYYY-MM-DD.dump
 ```
 
-Catatan: `docker compose` memakai nama project `absensi`, terpisah dari `docker-compose.dev.yml` (project `jogsen`), jadi aman dijalankan di laptop dev tanpa menimpa DB dev.
+Catatan:
+
+- Aplikasi hanya mendengar di `127.0.0.1:3000`, database tidak punya port ke luar. Kalau port 3000 sudah dipakai program lain, isi `APP_PORT` di `.env` dan samakan `proxy_pass` di config Nginx.
+- `docker compose` memakai nama project `absensi`, terpisah dari `docker-compose.dev.yml` (project `jogsen`), jadi aman dijalankan di laptop dev tanpa menimpa DB dev.
