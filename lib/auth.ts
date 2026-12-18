@@ -14,7 +14,7 @@ async function ironSession() {
 const userSelect = {
   id: true,
   name: true,
-  email: true,
+  username: true,
   role: true,
   jabatan: true,
   mustChangePassword: true,

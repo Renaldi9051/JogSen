@@ -27,15 +27,19 @@ function requireHHMM(name: string): string {
 }
 
 async function main() {
-  const email = requireEnv("BOSS_EMAIL").toLowerCase();
+  // BOSS_USERNAME boleh ditulis "boss" atau "@boss".
+  // Aturan sama dengan lib/username.ts (disalin: image produksi hanya membawa folder prisma/).
+  const username = requireEnv("BOSS_USERNAME").replace(/^@/, "");
+  if (!/^[a-z0-9._]{3,30}$/.test(username))
+    throw new Error("Env BOSS_USERNAME: 3–30 karakter huruf kecil, angka, titik, atau garis bawah");
   const password = requireEnv("BOSS_PASSWORD");
 
   const boss = await db.user.upsert({
-    where: { email },
+    where: { username },
     update: {},
     create: {
       name: "Boss",
-      email,
+      username,
       passwordHash: await bcrypt.hash(password, 10),
       role: "BOSS",
       mustChangePassword: true,
@@ -54,7 +58,7 @@ async function main() {
     },
   });
 
-  console.log(`Boss: ${boss.email}`);
+  console.log(`Boss: @${boss.username}`);
   console.log(
     `Setting: jam masuk ${setting.jamMasuk} +${setting.toleransiMenit} menit, ` +
       `radius kantor ${setting.officeRadiusM} m (titik kantor dikunci di lib/office.ts)`,

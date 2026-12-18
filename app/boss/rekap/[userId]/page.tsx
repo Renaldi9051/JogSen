@@ -93,8 +93,8 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
             <div className="text-lg font-semibold">{user.name}</div>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-3">
               <Info label="Jabatan">{user.jabatan ?? "-"}</Info>
-              <Info label="Email">
-                <span className="break-all">{user.email}</span>
+              <Info label="Username">
+                <span className="break-all">@{user.username}</span>
               </Info>
               <Info label="Status akun">
                 <span className={user.isActive ? "text-success" : "text-muted"}>{user.isActive ? "Aktif" : "Nonaktif"}</span>

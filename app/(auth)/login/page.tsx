@@ -19,7 +19,7 @@ export default function LoginPage() {
             <LogoIcon size={26} />
           </div>
           <h1 className="text-[28px] leading-[1.15] font-bold">Absensi Kantor</h1>
-          <p className="text-sm leading-normal opacity-90">Masuk pakai email dan password dari boss.</p>
+          <p className="text-sm leading-normal opacity-90">Masuk pakai username dan password dari boss.</p>
         </header>
 
         {/* Panel kiri PC */}

@@ -14,22 +14,22 @@ const db = new PrismaClient();
 
 const PASSWORD = "Karyawan123";
 const KARYAWAN = [
-  { name: "Rina Wulandari", email: "rina@kantor.test", jabatan: "Staf Administrasi" },
-  { name: "Dimas Saputra", email: "dimas@kantor.test", jabatan: "Teknisi IT" },
+  { name: "Rina Wulandari", username: "rina", jabatan: "Staf Administrasi" },
+  { name: "Dimas Saputra", username: "dimas", jabatan: "Teknisi IT" },
 ];
 
 async function main() {
   const hash = await bcrypt.hash(PASSWORD, 10);
   for (const k of KARYAWAN) {
     await db.user.upsert({
-      where: { email: k.email },
+      where: { username: k.username },
       update: {}, // tidak menimpa data yang sudah ada
       create: { ...k, passwordHash: hash, role: "KARYAWAN", mustChangePassword: false },
     });
   }
 
   console.log("Data uji dev:");
-  for (const k of KARYAWAN) console.log(`  ${k.email} / ${PASSWORD}`);
+  for (const k of KARYAWAN) console.log(`  @${k.username} / ${PASSWORD}`);
 }
 
 main()

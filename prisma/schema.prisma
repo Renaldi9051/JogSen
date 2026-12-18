@@ -24,7 +24,7 @@ enum ReviewStatus {
 model User {
   id                 String    @id @default(cuid())
   name               String
-  email              String    @unique
+  username           String    @unique // tanpa "@", huruf kecil; tampil sebagai @username
   passwordHash       String
   role               Role      @default(KARYAWAN)
   jabatan            String?

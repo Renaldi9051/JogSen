@@ -24,7 +24,7 @@ export const attBossSelect = {
 export const karyawanSelect = {
   id: true,
   name: true,
-  email: true,
+  username: true,
   jabatan: true,
   isActive: true,
   deactivatedAt: true,

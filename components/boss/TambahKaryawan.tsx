@@ -17,8 +17,17 @@ export function TambahKaryawanForm() {
           <Field label="Nama lengkap">
             <Input name="name" required maxLength={100} autoComplete="off" placeholder="Contoh: Andi Kurniawan" />
           </Field>
-          <Field label="Email">
-            <Input name="email" type="email" required maxLength={150} autoComplete="off" placeholder="nama@kantor.co.id" />
+          <Field label="Username" hint="Diawali @, huruf kecil, tanpa spasi">
+            <Input
+              name="username"
+              required
+              maxLength={31}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="Contoh: @andi"
+            />
           </Field>
           <Field label="Jabatan">
             <Input name="jabatan" maxLength={100} autoComplete="off" placeholder="Contoh: Staf Keuangan" />

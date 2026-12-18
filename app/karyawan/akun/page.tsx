@@ -16,7 +16,7 @@ export default async function AkunPage() {
     <>
       <PageHeader
         title="Akun"
-        subtitle={<span className="hidden lg:inline">Data akun dibuat oleh boss. Hubungi boss untuk mengubah nama atau email.</span>}
+        subtitle={<span className="hidden lg:inline">Data akun dibuat oleh boss. Hubungi boss untuk mengubah nama atau username.</span>}
       />
 
       {/* ===== HP ===== */}
@@ -25,7 +25,7 @@ export default async function AkunPage() {
           <Avatar name={me.name} size={72} />
           <div className="mt-1 text-[17px] font-bold">{me.name}</div>
           <div className="text-[13px] break-all text-muted">
-            {me.email}
+            @{me.username}
             {me.jabatan && ` · ${me.jabatan}`}
           </div>
         </Card>
@@ -50,7 +50,7 @@ export default async function AkunPage() {
             <Avatar name={me.name} size={72} />
             <div className="flex min-w-0 flex-col gap-1">
               <div className="text-lg font-bold">{me.name}</div>
-              <div className="text-sm break-all text-muted">{me.email}</div>
+              <div className="text-sm break-all text-muted">@{me.username}</div>
               {me.jabatan && <div className="text-sm text-muted">{me.jabatan}</div>}
             </div>
           </Card>

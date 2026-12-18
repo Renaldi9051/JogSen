@@ -8,13 +8,13 @@ import { pickMonth } from "@/lib/month";
 import { fmtBulan, fmtTanggalBulanTahun, fmtTanggalPanjang, fmtJam } from "@/lib/format";
 import type { RekapRow } from "@/lib/boss";
 
-const KOLOM = ["No", "Nama", "Email", "Jabatan", "Status akun", "Tepat waktu", "Telat", "Izin telat", "Perlu dicek", "Tidak hadir", "Sakit", "Izin", "Hari kerja dihitung", "Kehadiran"];
-const LEBAR = [5, 26, 28, 20, 24, 11, 9, 10, 11, 11, 9, 9, 13, 12];
+const KOLOM = ["No", "Nama", "Username", "Jabatan", "Status akun", "Tepat waktu", "Telat", "Izin telat", "Perlu dicek", "Tidak hadir", "Sakit", "Izin", "Hari kerja dihitung", "Kehadiran"];
+const LEBAR = [5, 26, 20, 20, 24, 11, 9, 10, 11, 11, 9, 9, 13, 12];
 
 const baris = ({ user: u, summary: s }: RekapRow, i: number): Cell[] => [
   i + 1,
   u.name,
-  u.email,
+  `@${u.username}`,
   u.jabatan ?? "-",
   u.isActive
     ? { v: "Aktif", s: "ok" }

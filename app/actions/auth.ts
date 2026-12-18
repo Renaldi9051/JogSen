@@ -7,29 +7,34 @@ import { homeFor } from "@/lib/session";
 import { getDummyHash, hashPassword, validateNewPassword } from "@/lib/password";
 import { clearLoginFailures, loginBlockedFor, recordLoginFailure } from "@/lib/rateLimit";
 import { getClientIp } from "@/lib/office";
+import { parseUsername } from "@/lib/username";
 
 export type FormState = { error?: string } | undefined;
 
-const WRONG = "Email atau password salah";
+const WRONG = "Username atau password salah";
 
 export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const input = String(formData.get("username") ?? "");
   const password = String(formData.get("password") ?? "");
-  if (!email || !password) return { error: "Email dan password wajib diisi" };
+  if (!input.trim() || !password) return { error: "Username dan password wajib diisi" };
+  // Hanya cek format (sama untuk semua orang), tidak membocorkan akun mana yang ada.
+  const parsed = parseUsername(input);
+  if (parsed.error !== undefined) return { error: parsed.error };
+  const { username } = parsed;
 
   const ip = await getClientIp();
-  const waitMin = loginBlockedFor(email, ip);
+  const waitMin = loginBlockedFor(username, ip);
   if (waitMin) return { error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${waitMin} menit.` };
 
   // Dicatat sebelum cek password supaya request paralel tidak lolos dari batas.
   // Dihapus lagi kalau password benar.
-  recordLoginFailure(email, ip);
+  recordLoginFailure(username, ip);
 
-  const user = await db.user.findUnique({ where: { email } });
-  // Selalu jalankan bcrypt (hash palsu kalau email tidak ada) supaya waktunya sama.
+  const user = await db.user.findUnique({ where: { username } });
+  // Selalu jalankan bcrypt (hash palsu kalau username tidak ada) supaya waktunya sama.
   const valid = await bcrypt.compare(password, user?.passwordHash ?? (await getDummyHash()));
   if (!user || !valid) return { error: WRONG };
-  clearLoginFailures(email, ip);
+  clearLoginFailures(username, ip);
 
   if (!user.isActive) return { error: "Akun dinonaktifkan. Hubungi boss." };
   // Kunci perangkat dihapus (17 Des 2026): akun bisa login dari perangkat mana saja.
@@ -76,13 +81,13 @@ export async function gantiPassword(_prev: GantiPasswordState, formData: FormDat
 
   // Rate limit yang sama dengan login: menebak password lama = menebak password.
   const ip = await getClientIp();
-  const waitMin = loginBlockedFor(me.email, ip);
+  const waitMin = loginBlockedFor(me.username, ip);
   if (waitMin) return { error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${waitMin} menit.` };
-  recordLoginFailure(me.email, ip);
+  recordLoginFailure(me.username, ip);
 
   const current = await db.user.findUniqueOrThrow({ where: { id: me.id }, select: { passwordHash: true } });
   if (!(await bcrypt.compare(old, current.passwordHash))) return { error: "Password lama salah" };
-  clearLoginFailures(me.email, ip);
+  clearLoginFailures(me.username, ip);
 
   const err = validateNewPassword(pw, confirm);
   if (err) return { error: err };

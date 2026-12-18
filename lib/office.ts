@@ -9,7 +9,7 @@ import { headers } from "next/headers";
 export const OFFICE_LOCATION = { lat: -7.730472, lng: 110.361028 } as const;
 
 /**
- * IP client, hanya untuk rate limit login (email + IP). Absen TIDAK memakai IP.
+ * IP client, hanya untuk rate limit login (username + IP). Absen TIDAK memakai IP.
  * Di produksi Nginx menimpa `X-Forwarded-For` dengan `$remote_addr`,
  * jadi nilai pertama bisa dipercaya (ACUAN bagian 10).
  */

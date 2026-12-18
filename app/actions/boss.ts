@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { isValidHHMM } from "@/lib/time";
+import { parseUsername } from "@/lib/username";
 
 // Semua aksi boss. Setiap aksi memeriksa role di server (ACUAN bagian 11).
 
@@ -19,8 +20,6 @@ async function requireBoss() {
 
 /** Password sementara 8 karakter, ditampilkan sekali ke boss (ACUAN bagian 9). */
 const tempPass = () => crypto.randomBytes(6).toString("base64url");
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function refresh() {
   revalidatePath("/boss", "layout");
@@ -38,22 +37,23 @@ export type BuatKaryawanState = { ok?: boolean; error?: string; name?: string; t
 export async function buatKaryawan(_prev: BuatKaryawanState, formData: FormData): Promise<BuatKaryawanState> {
   await requireBoss();
   const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const parsed = parseUsername(String(formData.get("username") ?? ""));
   const jabatan = String(formData.get("jabatan") ?? "").trim() || null;
 
   if (!name) return { error: "Nama wajib diisi" };
   if (name.length > 100) return { error: "Nama maksimal 100 karakter" };
-  if (!EMAIL_RE.test(email) || email.length > 150) return { error: "Format email tidak valid" };
+  if (parsed.error !== undefined) return { error: parsed.error };
+  const { username } = parsed;
   if (jabatan && jabatan.length > 100) return { error: "Jabatan maksimal 100 karakter" };
-  if (await db.user.findUnique({ where: { email }, select: { id: true } })) return { error: "Email sudah dipakai" };
+  if (await db.user.findUnique({ where: { username }, select: { id: true } })) return { error: "Username sudah dipakai" };
 
   const pw = tempPass();
   try {
     await db.user.create({
-      data: { name, email, jabatan, passwordHash: await hashPassword(pw), role: "KARYAWAN", mustChangePassword: true },
+      data: { name, username, jabatan, passwordHash: await hashPassword(pw), role: "KARYAWAN", mustChangePassword: true },
     });
   } catch (e) {
-    if ((e as { code?: string }).code === "P2002") return { error: "Email sudah dipakai" };
+    if ((e as { code?: string }).code === "P2002") return { error: "Username sudah dipakai" };
     throw e;
   }
   refresh();

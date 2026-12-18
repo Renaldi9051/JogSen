@@ -31,7 +31,7 @@ export default async function RekapPage({ searchParams }: PageProps<"/boss/rekap
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
 
   const r = await rekapBulan(month, setting.hariKerja, today);
-  const cocok = ({ user: u }: RekapRow) => !q || u.name.toLowerCase().includes(q) || u.email.includes(q);
+  const cocok = ({ user: u }: RekapRow) => !q || u.name.toLowerCase().includes(q) || `@${u.username}`.includes(q);
   const rows = r.rows.filter(cocok);
   const nonaktif = r.nonaktif.filter(cocok);
   const unduh = `/boss/rekap/unduh?bulan=${month}`;

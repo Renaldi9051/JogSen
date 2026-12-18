@@ -68,7 +68,7 @@ export default async function PengaturanPage() {
             <Avatar name={me.name} tone="dark" size={52} />
             <div className="min-w-0">
               <div className="text-[15px] font-semibold">{me.name}</div>
-              <div className="text-[13px] break-all text-muted">{me.email}</div>
+              <div className="text-[13px] break-all text-muted">@{me.username}</div>
             </div>
           </div>
           <h3 id="password" className="text-sm font-semibold">

@@ -9,8 +9,8 @@ export function hashPassword(pw: string) {
 }
 
 /**
- * Hash palsu untuk email yang tidak terdaftar, supaya waktu respons login
- * sama dengan password salah (tidak bocor email mana yang terdaftar).
+ * Hash palsu untuk username yang tidak terdaftar, supaya waktu respons login
+ * sama dengan password salah (tidak bocor username mana yang terdaftar).
  */
 let dummyHash: Promise<string> | null = null;
 export function getDummyHash() {

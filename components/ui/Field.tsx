@@ -50,7 +50,7 @@ export function TimeInput({ className, ...props }: Omit<ComponentProps<"input">,
   );
 }
 
-/** Kolom cari berbentuk pil (desain: "Cari nama atau email..."). */
+/** Kolom cari berbentuk pil (desain: "Cari nama atau username..."). */
 export function SearchInput({ className, ...props }: ComponentProps<"input">) {
   return (
     <label className={cn("flex h-11 items-center gap-2 rounded-full border border-line bg-card px-3.5 text-muted focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20", className)}>

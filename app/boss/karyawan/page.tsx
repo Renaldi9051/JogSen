@@ -19,11 +19,11 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
   const all = await db.user.findMany({
     where: { role: "KARYAWAN" },
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
-    select: { id: true, name: true, email: true, jabatan: true, isActive: true, lastLoginAt: true },
+    select: { id: true, name: true, username: true, jabatan: true, isActive: true, lastLoginAt: true },
   });
   const aktif = all.filter((u) => u.isActive).length;
   const ql = q.toLowerCase();
-  const list = q ? all.filter((u) => u.name.toLowerCase().includes(ql) || u.email.includes(ql)) : all;
+  const list = q ? all.filter((u) => u.name.toLowerCase().includes(ql) || `@${u.username}`.includes(ql)) : all;
 
   const status = (u: (typeof all)[number]) =>
     !u.isActive ? (
@@ -36,7 +36,7 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
 
   const search = (
     <form role="search">
-      <SearchInput name="q" defaultValue={q} placeholder="Cari nama atau email..." aria-label="Cari karyawan" />
+      <SearchInput name="q" defaultValue={q} placeholder="Cari nama atau username..." aria-label="Cari karyawan" />
     </form>
   );
 
@@ -110,7 +110,7 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
                       <td>
                         <div className={cn("font-semibold", !u.isActive && "text-muted")}>{u.name}</div>
                         <div className="text-xs text-muted">
-                          {u.email}
+                          @{u.username}
                           {u.jabatan && ` · ${u.jabatan}`}
                         </div>
                       </td>

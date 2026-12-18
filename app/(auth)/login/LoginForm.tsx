@@ -8,25 +8,28 @@ const input =
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(login, undefined);
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
 
   return (
     <form action={action} className="flex w-full max-w-[400px] flex-col gap-4 lg:gap-[18px]">
       <div className="hidden lg:block">
         <h1 className="text-[28px] font-bold">Masuk</h1>
-        <p className="mt-1.5 text-sm text-muted">Gunakan email dan password dari boss</p>
+        <p className="mt-1.5 text-sm text-muted">Gunakan username dan password dari boss</p>
       </div>
 
       <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
-        Email
+        Username
         <input
-          name="email"
-          type="email"
+          name="username"
+          type="text"
           autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           required
-          placeholder="nama@kantor.co.id"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          placeholder="@nama"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
           className={input}
         />
       </label>
