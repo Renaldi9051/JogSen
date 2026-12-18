@@ -154,3 +154,16 @@ export async function rekapKaryawanBulan(u: KaryawanRow, month: string, hariKerj
   const summary = summarize({ attendances, izin, workDays, fromDate: todayWIB(u.createdAt), today: endFor(u, today), view: "boss" });
   return { summary, attendances };
 }
+
+/** Lama perubahan username karyawan ditampilkan ke boss (dashboard + label "dulu @..."). */
+export const HARI_INFO_USERNAME = 7;
+
+/** Perubahan username karyawan dalam 7 hari terakhir, terbaru dulu. */
+export function perubahanUsernameTerbaru() {
+  return db.perubahanUsername.findMany({
+    where: { createdAt: { gte: new Date(Date.now() - HARI_INFO_USERNAME * 86_400_000) } },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    select: { id: true, usernameLama: true, usernameBaru: true, createdAt: true, user: { select: { id: true, name: true } } },
+  });
+}

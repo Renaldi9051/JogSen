@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
 import { CalendarIcon, ChevronRightIcon } from "@/components/icons";
 import { GantiPasswordForm, GantiPasswordRow } from "@/components/GantiPasswordCard";
+import { GantiUsernameForm, GantiUsernameRow } from "@/components/GantiUsernameCard";
 import { LogoutButton } from "@/components/LogoutButton";
 
 // Desain: Ui/KARYAWAN "Akun karyawan" (PC) dan "Akun karyawan (HP)".
@@ -16,7 +17,7 @@ export default async function AkunPage() {
     <>
       <PageHeader
         title="Akun"
-        subtitle={<span className="hidden lg:inline">Data akun dibuat oleh boss. Hubungi boss untuk mengubah nama atau username.</span>}
+        subtitle={<span className="hidden lg:inline">Nama dan jabatan diatur boss. Username dan password bisa kamu ganti sendiri.</span>}
       />
 
       {/* ===== HP ===== */}
@@ -31,6 +32,7 @@ export default async function AkunPage() {
         </Card>
 
         <div className="rounded-card bg-card px-4 py-1">
+          <GantiUsernameRow username={me.username} />
           <GantiPasswordRow />
           <Link href="/karyawan/riwayat" className="flex min-h-14 items-center gap-3 text-ink">
             <CalendarIcon size={20} />
@@ -55,6 +57,10 @@ export default async function AkunPage() {
             </div>
           </Card>
 
+          <Card>
+            <h2 className="text-base font-semibold">Ganti Username</h2>
+            <GantiUsernameForm username={me.username} />
+          </Card>
         </div>
 
         <Card className="flex-[1_1_360px]">

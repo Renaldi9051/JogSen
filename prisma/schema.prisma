@@ -34,10 +34,11 @@ model User {
   lastLoginAt        DateTime? @db.Timestamptz
   createdAt          DateTime  @default(now()) @db.Timestamptz
 
-  attendances         Attendance[]     @relation("AttendanceUser")
-  reviewedAttendances Attendance[]     @relation("AttendanceReviewer")
+  attendances         Attendance[]        @relation("AttendanceUser")
+  reviewedAttendances Attendance[]        @relation("AttendanceReviewer")
   reports             ProgressReport[]
   izin                Izin[]
+  perubahanUsername   PerubahanUsername[]
 }
 
 model Attendance {
@@ -124,4 +125,17 @@ model Setting {
   laporanWajib   Boolean  @default(true)
   batasLaporan   String   @default("17:00") // "HH:mm" WIB
   updatedAt      DateTime @updatedAt @db.Timestamptz
+}
+
+/// Karyawan mengganti username sendiri (18 Des 2026). Boss melihat perubahan 7 hari terakhir.
+model PerubahanUsername {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  usernameLama String // tanpa "@"
+  usernameBaru String // tanpa "@"
+  createdAt    DateTime @default(now()) @db.Timestamptz
+
+  @@index([createdAt])
+  @@index([userId])
 }

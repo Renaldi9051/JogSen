@@ -5,7 +5,7 @@ import { getSetting } from "@/lib/setting";
 import { addMinutesHHMM, todayWIB } from "@/lib/time";
 import { isWorkDay } from "@/lib/workday";
 import { dayKind, isTidakMasuk, izinSelect, type DayRow } from "@/lib/rekap";
-import { attBossSelect, kehadiranMingguIni } from "@/lib/boss";
+import { attBossSelect, kehadiranMingguIni, perubahanUsernameTerbaru } from "@/lib/boss";
 import { fmtHariPendek, fmtHHMM, fmtJam, fmtJarak, fmtTanggalPanjang } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Logo } from "@/components/Logo";
@@ -18,6 +18,7 @@ import { BossDayChip, FlagNote } from "@/components/boss/parts";
 import { IzinNote } from "@/components/DayChip";
 import { ringkasLaporan } from "@/lib/laporan";
 import { ReviewButtons } from "@/components/boss/ReviewButtons";
+import { PerubahanUsernameCard } from "@/components/boss/PerubahanUsernameCard";
 
 // Desain: Ui/BOSS "Dashboard boss" (PC) dan "Beranda boss (HP)".
 export default async function BossDashboard() {
@@ -26,7 +27,7 @@ export default async function BossDashboard() {
   const now = new Date();
   const today = todayWIB(now);
 
-  const [karyawan, atts, izinHariIni, libur, workday, laporan, minggu] = await Promise.all([
+  const [karyawan, atts, izinHariIni, libur, workday, laporan, minggu, gantiUsername] = await Promise.all([
     db.user.findMany({
       where: { role: "KARYAWAN", isActive: true },
       select: { id: true, name: true, jabatan: true, createdAt: true },
@@ -43,6 +44,7 @@ export default async function BossDashboard() {
       select: { id: true, pekerjaan: true, createdAt: true, user: { select: { name: true } } },
     }),
     kehadiranMingguIni(setting.hariKerja, today),
+    perubahanUsernameTerbaru(),
   ]);
 
   const attBy = new Map(atts.map((a) => [a.userId, a]));
@@ -125,6 +127,7 @@ export default async function BossDashboard() {
             </div>
           ))}
         </div>
+        <PerubahanUsernameCard list={gantiUsername} />
       </div>
 
       {/* ===== PC: 4 kartu ===== */}
@@ -240,6 +243,13 @@ export default async function BossDashboard() {
         </Card>
 
         <div className="flex min-w-0 flex-col gap-4 lg:flex-[1_1_300px]">
+          {/* ===== Perubahan username karyawan, 7 hari (PC) ===== */}
+          {gantiUsername.length > 0 && (
+            <div className="hidden lg:block">
+              <PerubahanUsernameCard list={gantiUsername} />
+            </div>
+          )}
+
           {/* ===== Kehadiran minggu ini (PC) ===== */}
           <div className="hidden lg:block">
             <Card>

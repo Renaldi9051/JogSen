@@ -1,6 +1,7 @@
 "use server";
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { destroySession, getSession, saveSession } from "@/lib/auth";
 import { homeFor } from "@/lib/session";
@@ -95,6 +96,37 @@ export async function gantiPassword(_prev: GantiPasswordState, formData: FormDat
 
   await db.user.update({ where: { id: me.id }, data: { passwordHash: await hashPassword(pw) } });
   return { ok: true };
+}
+
+export type GantiUsernameState = { ok?: boolean; error?: string; msg?: string } | undefined;
+
+/**
+ * Karyawan mengganti username login sendiri (18 Des 2026), tanpa konfirmasi password.
+ * Setiap perubahan dicatat di PerubahanUsername supaya boss bisa melihatnya.
+ * Nama tetap diatur boss.
+ */
+export async function gantiUsername(_prev: GantiUsernameState, formData: FormData): Promise<GantiUsernameState> {
+  const me = await getSession();
+  if (!me || me.role !== "KARYAWAN" || me.mustChangePassword) return { error: "Tidak diizinkan" };
+
+  const parsed = parseUsername(String(formData.get("username") ?? ""));
+  if (parsed.error !== undefined) return { error: parsed.error };
+  const { username } = parsed;
+  if (username === me.username) return { error: "Username baru sama dengan yang sekarang" };
+  if (await db.user.findUnique({ where: { username }, select: { id: true } })) return { error: "Username sudah dipakai" };
+
+  try {
+    await db.$transaction([
+      db.user.update({ where: { id: me.id }, data: { username } }),
+      db.perubahanUsername.create({ data: { userId: me.id, usernameLama: me.username, usernameBaru: username } }),
+    ]);
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") return { error: "Username sudah dipakai" };
+    throw e;
+  }
+  revalidatePath("/karyawan", "layout");
+  revalidatePath("/boss", "layout");
+  return { ok: true, msg: `Username diganti. Login berikutnya pakai @${username}` };
 }
 
 export async function logout() {

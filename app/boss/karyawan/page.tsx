@@ -1,5 +1,6 @@
 import { requirePage } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { perubahanUsernameTerbaru } from "@/lib/boss";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
@@ -21,6 +22,9 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
     select: { id: true, name: true, username: true, jabatan: true, isActive: true, lastLoginAt: true },
   });
+  // Username lama dalam 7 hari terakhir (perubahan terbaru per karyawan).
+  const dulu = new Map<string, string>();
+  for (const p of await perubahanUsernameTerbaru()) if (!dulu.has(p.user.id)) dulu.set(p.user.id, p.usernameLama);
   const aktif = all.filter((u) => u.isActive).length;
   const ql = q.toLowerCase();
   const list = q ? all.filter((u) => u.name.toLowerCase().includes(ql) || `@${u.username}`.includes(ql)) : all;
@@ -81,6 +85,11 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
                   <div className={cn("text-xs", u.isActive && !u.lastLoginAt ? "text-late-fg" : "text-muted")}>
                     {!u.isActive ? "Nonaktif" : !u.lastLoginAt ? "Belum pernah login" : "Aktif"}
                   </div>
+                  {dulu.has(u.id) && (
+                    <div className="truncate text-xs font-semibold text-primary">
+                      @{u.username} · dulu @{dulu.get(u.id)}
+                    </div>
+                  )}
                 </KaryawanKartuHP>
               ))}
             </ul>
@@ -111,6 +120,7 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
                         <div className={cn("font-semibold", !u.isActive && "text-muted")}>{u.name}</div>
                         <div className="text-xs text-muted">
                           @{u.username}
+                          {dulu.has(u.id) && <span className="font-semibold text-primary"> · dulu @{dulu.get(u.id)}</span>}
                           {u.jabatan && ` · ${u.jabatan}`}
                         </div>
                       </td>
