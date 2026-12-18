@@ -1,7 +1,8 @@
 "use client";
 import { useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarIcon, ChevronDownIcon } from "@/components/icons";
+import { CalendarIcon } from "@/components/icons";
+import { PillSelect } from "@/components/ui/PillSelect";
 import { cn } from "@/components/ui/cn";
 
 type Props = {
@@ -78,22 +79,13 @@ export function LaporanFilter({ tanggal, today, kemarin, label, user, users }: P
           {label}
           {dateInput}
         </button>
-        <label className="relative inline-flex h-11 items-center rounded-full border border-line bg-card text-[13px] font-semibold">
-          <span className="sr-only">Pilih karyawan</span>
-          <select
-            value={user}
-            onChange={(e) => go({ user: e.target.value })}
-            className="h-full cursor-pointer appearance-none rounded-full bg-transparent pr-9 pl-4 outline-none"
-          >
-            <option value="">Semua karyawan</option>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDownIcon className="pointer-events-none absolute right-3.5" />
-        </label>
+        <PillSelect
+          label="Pilih karyawan"
+          align="left"
+          value={user}
+          options={[{ value: "", label: "Semua karyawan" }, ...users.map((u) => ({ value: u.id, label: u.name }))]}
+          onChange={(v) => go({ user: v })}
+        />
       </div>
     </>
   );
