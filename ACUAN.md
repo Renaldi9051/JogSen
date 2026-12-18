@@ -782,11 +782,26 @@ Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke ko
 - Tampil di: beranda + riwayat karyawan, dashboard boss (chip "+N izin telat" di kartu Telat), Rekap (kolom Izin telat, catatan di kartu Total telat), detail karyawan (angka, batang, kalender, alasan per hari), dan kedua file Excel.
 - Warna lime (`izintelat-bg` / `izintelat-fg`, batang `bar-izintelat`). Tidak ada di desain `Ui/`.
 
+### Kunci perangkat dihapus (17 Des 2026)
+
+- Fitur **kunci 1 akun = 1 perangkat dihapus total**, karena merepotkan: tiap ganti perangkat karyawan harus menghubungi boss. Akun bisa login dari perangkat mana saja. Ini mengganti semua aturan perangkat di bagian sebelumnya: tabel validasi bagian 2 dan 4 (baris "Perangkat"), alur A/C bagian 3 ("perangkat otomatis terkunci", "Ganti HP → Reset Perangkat"), kode "Kunci perangkat" dan `resetDevice` di bagian 9, cookie `device_id` di checklist bagian 11, dan field `deviceLabel` / `deviceRegisteredAt` di "Field tambahan dari desain".
+- Yang dihapus: cek perangkat saat login dan di `getSession()`, cookie `device_id`, aksi + tombol "Reset perangkat", kolom "Perangkat" di Kelola Karyawan dan detail karyawan, kartu "Perangkat terdaftar" di halaman Akun karyawan, `lib/device.ts`, dan kolom DB `User.deviceId` / `deviceLabel` / `deviceRegisteredAt` (migrasi `hapus_kunci_perangkat`).
+- Konsekuensi yang disadari: karyawan bisa login di HP orang lain (mis. titip absen). Mitigasinya tetap lokasi GPS + flags "Perlu dicek" untuk boss.
+
+### Hapus akun, akun nonaktif, rekap per karyawan (17 Des 2026)
+
+- **Hapus akun karyawan**: tombol tempat sampah di Kelola Karyawan, untuk akun aktif maupun nonaktif. Menghapus akun **beserta semua absen, laporan, dan izinnya**, permanen. Konfirmasi wajib mengetik nama karyawan; nama dicek ulang di server action (`hapusKaryawan`). Untuk karyawan resign yang datanya masih mau disimpan, tetap pakai Nonaktifkan.
+- **Akun nonaktif tidak ikut hitungan gabungan**: tidak masuk tabel utama Rekap Absen dan grafik "Kehadiran Minggu Ini" di dashboard. Di Rekap Absen (halaman dan Excel) akun nonaktif tampil di kotak terpisah **"Karyawan Nonaktif"** dengan kolom yang sama + tanggal nonaktif, dihitung sampai tanggal dinonaktifkan. Hanya akun yang masih sempat aktif di bulan itu yang muncul.
+- **Rekap per karyawan saja**: kartu "Rata-rata kehadiran" dan "Total telat bulan ini" dihapus (juga rata-rata di Excel). Info hari kerja tetap ada. Ini mengganti kartu ringkasan di desain Rekap Absen.
+- Tombol ikon di Kelola Karyawan (nonaktifkan ⊘, hapus) diberi keterangan saat di-hover / difokus keyboard.
+
 ### Warna utama oranye (17 Des 2026)
 
 - Warna utama (`primary`) diganti dari hijau teal ke oranye: `#EA580C`, hover `#C2410C`. Warna netral (latar, garis, teks) ikut bernuansa hangat. Desain `Ui/` tetap hijau dan hanya jadi acuan tata letak.
 - Warna status tidak ikut oranye: tepat waktu tetap hijau (`ok-bg` / `ok-fg`), batang persen >= 85% hijau (`bar-good`), supaya tidak tertukar dengan telat (kuning).
 - Versi hijau disimpan di branch `backup`.
+- Halaman login PC: ilustrasi SVG (peta radius kantor, HP tombol absen, kalender, jam) di atas form, `components/LoginIlustrasi.tsx`. Tidak ada di desain `Ui/`. Diperkecil di layar pendek, disembunyikan kalau tinggi layar < 600 px; tidak tampil di HP.
+- Latar belakang halaman login PC (`components/LoginLatar.tsx`): pola titik, cahaya oranye lembut, garis lengkung, dan ikon bertema absen di sisi kiri/kanan kotak utama. Ikon samping baru tampil di layar >= 1680 px dan hanya di sisa ruang di luar kotak, jadi tidak menutupi form.
 
 ### Lebar halaman di PC
 
@@ -801,8 +816,17 @@ Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke ko
 
 - `npm run seed:dev`: seed utama + 2 karyawan uji (`rina@kantor.test`, `dimas@kantor.test`, password `Karyawan123`). Menolak jalan kalau `NODE_ENV=production`.
 
+### Deploy (fase 6, 17 Des 2026)
+
+Mengikuti bagian 10, dengan penyesuaian berikut (langkah lengkap di `README.md`):
+
+- **Dockerfile**: `apk add openssl tzdata` (Prisma di alpine butuh OpenSSL). CLI `prisma` (devDependency, tidak ikut output standalone) dipasang terpisah dengan versi dari `package-lock.json` lalu disalin ke `/app/node_modules`. Tanpa itu `npx prisma` di container mengunduh prisma versi terbaru (beda major) dan perintahnya ditolak. `bcryptjs` disalin eksplisit untuk seed. Container jalan sebagai user `node`.
+- **Seed di image produksi sudah dicek**: `npx prisma migrate deploy` dan `npx prisma db seed` jalan di `node:22-alpine` tanpa devDependencies, seed aman diulang.
+- **docker-compose.yml**: nama project `absensi` (terpisah dari compose dev). Password DB diambil dari `POSTGRES_PASSWORD` di `.env` (bukan ditulis di file compose) dan harus sama dengan password di `DATABASE_URL`. App menunggu DB sehat (`healthcheck` + `depends_on: service_healthy`).
+- **`.dockerignore`**: `.env`, `Ui/`, `.git`, `node_modules`, `.next` tidak ikut ke build.
+- **Langkah deploy bagian 10 nomor 6** ("Jadikan IP ini IP kantor") tidak berlaku lagi: absen hanya berbasis lokasi.
+
 ### Catatan terbuka
 
 - **Hitungan "Telat N menit"**: belum diputuskan. Sementara dihitung dari batas jam masuk + toleransi (masuk 08.27, batas 08.15 = "Telat 12 menit"). Logikanya hanya ada di satu fungsi, `lateMinutes()` di `lib/time.ts`. Status telat (`isLate`) tidak terpengaruh.
-- **Fase 6**: cek bahwa `npx prisma db seed` jalan di image `node:22-alpine` tanpa devDependencies. Seed dijalankan langsung oleh Node (`node prisma/seed.ts`, type stripping) dan butuh `@prisma/client` serta `bcryptjs` di image produksi.
 - **Cache Next.js**: `cacheComponents` dan `partialPrefetching` dimatikan, karena hampir semua halaman berisi data per-user.
