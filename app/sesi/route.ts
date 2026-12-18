@@ -1,6 +1,6 @@
 // Route internal: menyamakan cookie session dengan data terbaru di DB, lalu
 // mengarahkan ke halaman yang benar. Dipakai saat isi cookie sudah basi
-// (akun dinonaktifkan, perangkat di-reset, password sudah diganti, dll.)
+// (akun dinonaktifkan atau dihapus, password sudah diganti, dll.)
 // supaya proxy.ts dan halaman tidak saling redirect tanpa henti.
 import { redirect } from "next/navigation";
 import { destroySession, getSession, saveSession } from "@/lib/auth";

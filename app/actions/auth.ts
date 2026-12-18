@@ -1,20 +1,16 @@
 "use server";
-import crypto from "crypto";
 import bcrypt from "bcryptjs";
-import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { destroySession, getSession, saveSession } from "@/lib/auth";
-import { DEVICE_COOKIE, deviceCookieOptions, homeFor } from "@/lib/session";
+import { homeFor } from "@/lib/session";
 import { getDummyHash, hashPassword, validateNewPassword } from "@/lib/password";
 import { clearLoginFailures, loginBlockedFor, recordLoginFailure } from "@/lib/rateLimit";
-import { deviceLabelFromUA } from "@/lib/device";
 import { getClientIp } from "@/lib/office";
 
 export type FormState = { error?: string } | undefined;
 
 const WRONG = "Email atau password salah";
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -36,33 +32,7 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   clearLoginFailures(email, ip);
 
   if (!user.isActive) return { error: "Akun dinonaktifkan. Hubungi boss." };
-
-  // Kunci perangkat (ACUAN bagian 9). Cookie device_id dibuat sekali per browser.
-  const jar = await cookies();
-  let deviceId = jar.get(DEVICE_COOKIE)?.value;
-  if (!deviceId || !UUID_RE.test(deviceId)) {
-    deviceId = crypto.randomUUID();
-    jar.set(DEVICE_COOKIE, deviceId, deviceCookieOptions);
-  }
-
-  if (user.role === "KARYAWAN") {
-    if (!user.deviceId) {
-      // Kondisional (deviceId masih null) supaya dua perangkat yang login
-      // bersamaan tidak sama-sama mengunci akun.
-      const ua = (await headers()).get("user-agent") ?? "";
-      const locked = await db.user.updateMany({
-        where: { id: user.id, deviceId: null },
-        data: { deviceId, deviceLabel: deviceLabelFromUA(ua), deviceRegisteredAt: new Date() },
-      });
-      if (locked.count === 0) {
-        const fresh = await db.user.findUnique({ where: { id: user.id }, select: { deviceId: true } });
-        if (fresh?.deviceId !== deviceId)
-          return { error: "Perangkat tidak dikenal. Hubungi boss untuk reset perangkat." };
-      }
-    } else if (user.deviceId !== deviceId) {
-      return { error: "Perangkat tidak dikenal. Hubungi boss untuk reset perangkat." };
-    }
-  }
+  // Kunci perangkat dihapus (17 Des 2026): akun bisa login dari perangkat mana saja.
 
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await saveSession({ userId: user.id, role: user.role, mustChangePassword: user.mustChangePassword });

@@ -31,9 +31,6 @@ model User {
   mustChangePassword Boolean   @default(true)
   isActive           Boolean   @default(true)
   deactivatedAt      DateTime? @db.Timestamptz // rekap berhenti di tanggal ini; dikosongkan saat diaktifkan lagi
-  deviceId           String?
-  deviceLabel        String? // mis. "Chrome di Android", dari User-Agent saat perangkat dikunci
-  deviceRegisteredAt DateTime? @db.Timestamptz
   lastLoginAt        DateTime? @db.Timestamptz
   createdAt          DateTime  @default(now()) @db.Timestamptz
 

@@ -63,7 +63,6 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
   const bulanAda = monthsBetween(firstMonth, today.slice(0, 7)); // terbaru dulu
   const iBulan = bulanAda.indexOf(month);
 
-  const perangkat = !user.isActive ? "-" : user.deviceId ? `Terkunci${user.deviceLabel ? ` · ${user.deviceLabel}` : ""}` : "Belum terdaftar";
   const maxBar = Math.max(s.tepat, s.telat, s.izinTelat, s.dicek, s.tidakHadir, s.sakit + s.izin, 1);
 
   return (
@@ -92,12 +91,11 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
           <Avatar name={user.name} size={72} />
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <div className="text-lg font-semibold">{user.name}</div>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-3">
               <Info label="Jabatan">{user.jabatan ?? "-"}</Info>
               <Info label="Email">
                 <span className="break-all">{user.email}</span>
               </Info>
-              <Info label="Perangkat">{perangkat}</Info>
               <Info label="Status akun">
                 <span className={user.isActive ? "text-success" : "text-muted"}>{user.isActive ? "Aktif" : "Nonaktif"}</span>
               </Info>

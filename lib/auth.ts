@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getIronSession } from "iron-session";
 import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
-import { DEVICE_COOKIE, homeFor, sessionOptions, type SessionData } from "@/lib/session";
+import { homeFor, sessionOptions, type SessionData } from "@/lib/session";
 
 async function ironSession() {
   return getIronSession<SessionData>(await cookies(), sessionOptions());
@@ -19,16 +19,12 @@ const userSelect = {
   jabatan: true,
   mustChangePassword: true,
   isActive: true,
-  deviceId: true,
-  deviceLabel: true,
-  deviceRegisteredAt: true,
   createdAt: true,
 } as const;
 
 /**
  * User yang sedang login, dibaca ulang dari DB setiap kali dipanggil.
- * Null kalau belum login, akun dinonaktifkan, atau (karyawan) cookie
- * perangkat tidak cocok lagi dengan perangkat terkunci (mis. setelah reset perangkat).
+ * Null kalau belum login, akun sudah dihapus, atau akun dinonaktifkan.
  * Di-`cache` per request supaya layout + halaman cukup sekali query.
  */
 export const getSession = cache(async function getSession() {
@@ -37,11 +33,6 @@ export const getSession = cache(async function getSession() {
 
   const user = await db.user.findUnique({ where: { id: session.userId }, select: userSelect });
   if (!user || !user.isActive) return null;
-
-  if (user.role === "KARYAWAN") {
-    const deviceId = (await cookies()).get(DEVICE_COOKIE)?.value;
-    if (!user.deviceId || user.deviceId !== deviceId) return null;
-  }
   return user;
 });
 
@@ -78,7 +69,7 @@ export async function saveSession(data: SessionData) {
   await session.save();
 }
 
-/** Hapus session (logout). Cookie `device_id` sengaja tidak dihapus. */
+/** Hapus session (logout). */
 export async function destroySession() {
   const session = await ironSession();
   session.destroy();

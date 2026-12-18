@@ -14,18 +14,8 @@ export type SessionData = {
 };
 
 export const SESSION_COOKIE = "absensi_session";
-export const DEVICE_COOKIE = "device_id";
 
 const secure = process.env.NODE_ENV === "production";
-
-/** Opsi cookie `device_id` (ACUAN bagian 9): httpOnly, secure, sameSite=lax, 5 tahun. */
-export const deviceCookieOptions = {
-  httpOnly: true,
-  secure,
-  sameSite: "lax" as const,
-  path: "/",
-  maxAge: 60 * 60 * 24 * 365 * 5,
-};
 
 // Dibaca saat dipakai (bukan saat import) supaya `next build` tidak butuh .env.
 export function sessionOptions(): SessionOptions {
