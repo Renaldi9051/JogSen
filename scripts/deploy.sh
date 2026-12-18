@@ -34,7 +34,8 @@ main() {
   # Pastikan aplikasi benar-benar hidup; kalau tidak, deploy dianggap gagal.
   for _ in $(seq 1 30); do
     if curl -fs -o /dev/null "http://127.0.0.1:$port/login"; then
-      docker image prune -f >/dev/null
+      # Hanya image lama milik project ini; VPS bisa dipakai bersama project lain.
+      docker image prune -f --filter label=com.docker.compose.project=absensi >/dev/null
       echo "== $(date '+%F %T') deploy selesai"
       return 0
     fi
