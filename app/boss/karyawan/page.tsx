@@ -81,7 +81,10 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
                   u={u}
                   avatar={<Avatar name={u.name} size={40} tone={!u.isActive ? "muted" : !u.lastLoginAt ? "warn" : "light"} />}
                 >
-                  <div className={cn("truncate text-sm font-semibold", !u.isActive && "text-muted")}>{u.name}</div>
+                  <div className={cn("truncate text-sm font-semibold", !u.isActive && "text-muted")}>
+                    {u.name}
+                    {u.jabatan && <span className="font-normal text-body"> · {u.jabatan}</span>}
+                  </div>
                   <div className={cn("text-xs", u.isActive && !u.lastLoginAt ? "text-late-fg" : "text-muted")}>
                     {!u.isActive ? "Nonaktif" : !u.lastLoginAt ? "Belum pernah login" : "Aktif"}
                   </div>
@@ -105,23 +108,25 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
             {list.length === 0 ? (
               <p className="text-sm text-muted">{q ? "Tidak ada karyawan yang cocok." : "Belum ada akun karyawan. Buat dari form di samping."}</p>
             ) : (
-              <Table minWidth={560}>
+              <Table minWidth={620}>
                 <thead>
                   <tr>
                     <th>Karyawan</th>
                     <th className="w-[110px]">Status</th>
-                    <th className="w-[250px]">Aksi</th>
+                    <th className="w-[300px]">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   {list.map((u) => (
                     <tr key={u.id}>
                       <td>
-                        <div className={cn("font-semibold", !u.isActive && "text-muted")}>{u.name}</div>
+                        <div className={cn("font-semibold", !u.isActive && "text-muted")}>
+                          {u.name}
+                          {u.jabatan && <span className={cn("font-normal", u.isActive ? "text-body" : "text-muted")}> · {u.jabatan}</span>}
+                        </div>
                         <div className="text-xs text-muted">
                           @{u.username}
                           {dulu.has(u.id) && <span className="font-semibold text-primary"> · dulu @{dulu.get(u.id)}</span>}
-                          {u.jabatan && ` · ${u.jabatan}`}
                         </div>
                       </td>
                       <td>{status(u)}</td>

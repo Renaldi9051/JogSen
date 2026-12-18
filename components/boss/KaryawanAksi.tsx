@@ -1,14 +1,84 @@
 "use client";
-import { useState } from "react";
-import { hapusKaryawan, resetPassword, setAktif } from "@/app/actions/boss";
-import { BanIcon, DotsIcon, TrashIcon } from "@/components/icons";
+import { useRef, useState, useTransition } from "react";
+import { hapusKaryawan, resetPassword, setAktif, ubahJabatan } from "@/app/actions/boss";
+import { BanIcon, DotsIcon, PencilIcon, TrashIcon } from "@/components/icons";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Field";
+import { FormError } from "@/components/FormError";
 import { buttonClass } from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ConfirmButton } from "./ConfirmButton";
 import { TempPasswordBox } from "./TempPasswordBox";
 
-export type KaryawanItem = { id: string; name: string; isActive: boolean };
+export type KaryawanItem = { id: string; name: string; isActive: boolean; jabatan: string | null };
+
+/** Dialog ubah jabatan (isi awal = jabatan sekarang; kosong = tanpa jabatan). */
+function UbahJabatan({ u, trigger, className, label }: { u: KaryawanItem; trigger: React.ReactNode; className: string; label?: string }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [value, setValue] = useState(u.jabatan ?? "");
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+
+  function open() {
+    setValue(u.jabatan ?? "");
+    setError("");
+    ref.current?.showModal();
+  }
+  const close = () => ref.current?.close();
+  function simpan() {
+    setError("");
+    start(async () => {
+      try {
+        const r = await ubahJabatan(u.id, value);
+        if (!r.ok) return setError(r.msg ?? "Gagal, coba lagi");
+        close();
+      } catch {
+        setError("Gagal menghubungi server. Coba lagi.");
+      }
+    });
+  }
+
+  return (
+    <>
+      <button type="button" onClick={open} className={className} aria-label={label}>
+        {trigger}
+      </button>
+      <dialog ref={ref} className="m-auto w-[min(92vw,440px)] rounded-card bg-card p-0 text-ink shadow-xl backdrop:bg-ink/40">
+        <form
+          className="flex flex-col gap-4 p-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            simpan();
+          }}
+        >
+          <h2 className="text-lg font-bold">Ubah jabatan {u.name}</h2>
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+            Jabatan / pekerjaan
+            <Input
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              maxLength={100}
+              autoComplete="off"
+              placeholder="Contoh: Staf Keuangan"
+              disabled={pending}
+            />
+            <span className="text-xs font-normal text-muted">Kosongkan kalau tidak ada jabatan.</span>
+          </label>
+          <FormError message={error} />
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" size="lg" onClick={close} disabled={pending}>
+              Batal
+            </Button>
+            <Button type="submit" size="lg" disabled={pending}>
+              {pending ? "Menyimpan..." : "Simpan"}
+            </Button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  );
+}
 
 function ResetPassword({ u, className }: { u: KaryawanItem; className: string }) {
   return (
@@ -78,9 +148,15 @@ function Hapus({ u, trigger, className, label }: { u: KaryawanItem; trigger: Rea
 
 const TIP_NONAKTIF = "Nonaktifkan akun: tidak bisa login, data absen & laporan tetap tersimpan, bisa diaktifkan lagi";
 const TIP_HAPUS = "Hapus akun beserta semua datanya (permanen)";
+const TIP_JABATAN = "Ubah jabatan";
 
 /** PC: tombol aksi di kolom "Aksi" (desain Kelola Karyawan). */
 export function KaryawanAksiPC({ u }: { u: KaryawanItem }) {
+  const jabatan = (
+    <Tooltip text={TIP_JABATAN}>
+      <UbahJabatan u={u} trigger={<PencilIcon />} label={`Ubah jabatan ${u.name}`} className={buttonClass("outline", "icon")} />
+    </Tooltip>
+  );
   const hapus = (
     <Tooltip text={TIP_HAPUS}>
       <Hapus u={u} trigger={<TrashIcon />} label={`Hapus akun ${u.name}`} className={buttonClass("danger", "icon")} />
@@ -90,12 +166,14 @@ export function KaryawanAksiPC({ u }: { u: KaryawanItem }) {
     return (
       <div className="flex flex-wrap items-center gap-2">
         <Aktifkan u={u} className={buttonClass("outline", "sm")} />
+        {jabatan}
         {hapus}
       </div>
     );
   return (
     <div className="flex flex-wrap items-center gap-2">
       <ResetPassword u={u} className={buttonClass("outline", "sm")} />
+      {jabatan}
       <Tooltip text={TIP_NONAKTIF}>
         <Nonaktifkan u={u} trigger={<BanIcon />} label={`Nonaktifkan ${u.name}`} className={buttonClass("danger", "icon")} />
       </Tooltip>
@@ -131,7 +209,8 @@ export function KaryawanKartuHP({ u, children, avatar }: { u: KaryawanItem; chil
       </div>
       {open && u.isActive && (
         <div className="grid grid-cols-2 gap-2">
-          <ResetPassword u={u} className={buttonClass("outline", "md", "col-span-2")} />
+          <ResetPassword u={u} className={buttonClass("outline", "md")} />
+          <UbahJabatan u={u} trigger="Ubah jabatan" className={buttonClass("outline", "md")} />
           <Nonaktifkan u={u} trigger="Nonaktifkan" className={buttonClass("danger", "md")} />
           <Hapus u={u} trigger="Hapus akun" className={buttonClass("danger", "md")} />
         </div>

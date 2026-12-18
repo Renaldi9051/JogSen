@@ -87,6 +87,19 @@ export async function setAktif(userId: string, aktif: boolean): Promise<ActionRe
  * Boss harus mengetik nama karyawan; dicek ulang di sini, bukan hanya di dialog.
  * Untuk karyawan resign yang datanya masih mau disimpan, pakai setAktif(false).
  */
+/** Boss mengubah jabatan karyawan (18 Des 2026). Kosong = tanpa jabatan. */
+export async function ubahJabatan(userId: string, jabatanBaru: string): Promise<ActionResult> {
+  await requireBoss();
+  const u = await karyawan(userId);
+  if (!u) return { ok: false, msg: "Karyawan tidak ditemukan" };
+  const jabatan = String(jabatanBaru ?? "").trim().replace(/\s+/g, " ") || null;
+  if (jabatan && jabatan.length > 100) return { ok: false, msg: "Jabatan maksimal 100 karakter" };
+  await db.user.update({ where: { id: userId }, data: { jabatan } });
+  refresh();
+  revalidatePath("/karyawan", "layout");
+  return { ok: true, msg: jabatan ? `Jabatan ${u.name}: ${jabatan}` : `Jabatan ${u.name} dikosongkan` };
+}
+
 export async function hapusKaryawan(userId: string, namaDiketik: string): Promise<ActionResult> {
   await requireBoss();
   const u = await karyawan(userId);
