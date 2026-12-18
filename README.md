@@ -55,8 +55,87 @@ DEV_ALLOWED_ORIGINS=*.trycloudflare.com,*.ngrok-free.app
 
 Catatan:
 - Absen hanya dicek dari lokasi (titik kantor di `lib/office.ts` + radius). Kalau menguji dari luar kantor, absen akan ditolak "di luar area kantor"; itu perilaku yang benar.
-- Akun karyawan terkunci ke satu perangkat (cookie `device_id`). Domain tunnel yang berbeda berarti cookie berbeda, jadi perangkat bisa dianggap baru: reset perangkat dari akun boss kalau perlu.
 
-## Deploy
+## Deploy (VPS)
 
-Langkah deploy (Docker Compose + Nginx di host) ditambahkan di fase 6. Lihat juga ACUAN.md bagian 10.
+Docker Compose untuk aplikasi + PostgreSQL, Nginx dan HTTPS (Certbot) di **host**. Lihat juga ACUAN.md bagian 10 dan 15.
+
+Butuh di VPS: Docker + Compose plugin, Nginx, Certbot, Git. DNS subdomain: **record A saja** (tanpa AAAA).
+
+### 1. Siapkan `.env`
+
+```bash
+git clone <repo> absensi && cd absensi
+cp .env.example .env
+```
+
+Isi `.env`:
+
+- `POSTGRES_PASSWORD`: acak, huruf/angka saja (`node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"` atau `openssl rand -hex 24`).
+- `DATABASE_URL=postgresql://absensi:<POSTGRES_PASSWORD>@db:5432/absensi` (password sama dengan di atas, host `db`).
+- `SESSION_SECRET`: acak, minimal 32 karakter (`openssl rand -base64 32`).
+- `BOSS_EMAIL`, `BOSS_PASSWORD`: akun boss pertama (wajib ganti password saat login pertama).
+- `OFFICE_RADIUS_M`, `JAM_MASUK`, `TOLERANSI_MENIT`: default awal; nanti bisa diubah boss dari aplikasi.
+- Jangan isi `DEV_ALLOWED_ORIGINS` di produksi.
+
+Titik kantor tidak ada di `.env`: dikunci di `lib/office.ts` (`OFFICE_LOCATION`).
+
+### 2. Jalankan
+
+```bash
+docker compose up -d --build
+docker compose exec absensi npx prisma migrate deploy
+docker compose exec absensi npx prisma db seed
+```
+
+Aplikasi hanya mendengar di `127.0.0.1:3000`; database tidak punya port ke luar. Seed aman diulang (data yang sudah ada tidak ditimpa).
+
+### 3. Nginx + HTTPS
+
+`/etc/nginx/sites-available/absensi`:
+
+```nginx
+server {
+    listen 80;
+    server_name absensi.domainkantor.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;   # timpa, jangan sambung header dari client
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+```bash
+sudo ln -s /etc/nginx/sites-available/absensi /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d absensi.domainkantor.com
+sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable   # jangan buka 3000 / 5432
+```
+
+HTTPS wajib: tanpa HTTPS browser menolak GPS dan cookie login (`secure`) tidak tersimpan.
+
+### 4. Login pertama
+
+Boss login pakai `BOSS_EMAIL` / `BOSS_PASSWORD`, ganti password, cek halaman Lokasi Kantor dan Pengaturan, lalu buat akun karyawan.
+
+### Update aplikasi
+
+```bash
+git pull
+docker compose up -d --build
+docker compose exec absensi npx prisma migrate deploy
+```
+
+### Backup database
+
+```bash
+docker compose exec -T db pg_dump -U absensi -d absensi -Fc > backup-$(date +%F).dump
+# pulihkan:
+docker compose exec -T db pg_restore -U absensi -d absensi --clean --if-exists < backup-YYYY-MM-DD.dump
+```
+
+Catatan: `docker compose` memakai nama project `absensi`, terpisah dari `docker-compose.dev.yml` (project `jogsen`), jadi aman dijalankan di laptop dev tanpa menimpa DB dev.

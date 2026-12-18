@@ -1,0 +1,35 @@
+# Produksi di VPS (ACUAN bagian 10). Nginx + HTTPS ada di host, bukan di container.
+# Nama project dipisah dari docker-compose.dev.yml supaya container DB dev tidak tertimpa.
+name: absensi
+
+services:
+  absensi:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000" # hanya bisa diakses Nginx di host
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=absensi
+      # Diambil dari .env; harus sama dengan password di DATABASE_URL.
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env}
+      - POSTGRES_DB=absensi
+      - TZ=Asia/Jakarta
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U absensi -d absensi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # sengaja tanpa "ports": DB tidak terbuka ke internet
+
+volumes:
+  pgdata:
