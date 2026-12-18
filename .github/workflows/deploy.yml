@@ -50,11 +50,21 @@ jobs:
             echo "::warning::Secrets VPS belum diisi, deploy dilewati. Lihat README bagian Deploy otomatis."
             exit 0
           fi
+          PORT="$(printf '%s' "$PORT" | tr -d '\r[:space:]')"
+          USERNAME="$(printf '%s' "$USERNAME" | tr -d '\r[:space:]')"
           PORT="${PORT:-22}"
           USERNAME="${USERNAME:-deploy}"
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          # Buang akhiran baris Windows (\r): secret yang disalin dari PowerShell/Notepad
+          # berakhiran CRLF, dan OpenSSH menolak kunci seperti itu ("error in libcrypto").
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null; then
+            echo "::error::VPS_SSH_KEY tidak valid. Isi ulang dengan seluruh isi /root/jogsen-deploy-key (baris BEGIN sampai END)."
+            exit 1
+          fi
+          HOST="$(printf '%s' "$HOST" | tr -d '\r[:space:]')"
+          HOST_KEY="$(printf '%s' "$HOST_KEY" | tr -d '\r' | awk '{print $1, $2}')"
           if [ "$PORT" = "22" ]; then h="$HOST"; else h="[$HOST]:$PORT"; fi
           printf '%s %s\n' "$h" "$HOST_KEY" > ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy_key -p "$PORT" \
