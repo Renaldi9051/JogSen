@@ -7,7 +7,8 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3000:3000" # hanya bisa diakses Nginx di host
+      # Hanya bisa diakses Nginx di host. APP_PORT (opsional, di .env) kalau port 3000 sudah dipakai.
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
     env_file: .env
     depends_on:
       db:
