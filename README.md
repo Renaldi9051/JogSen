@@ -17,7 +17,7 @@ npx prisma db seed          # akun boss + pengaturan default dari .env
 npm run dev                 # http://localhost:3000
 ```
 
-Login boss memakai username `@` + `BOSS_USERNAME` (default `@boss`) dan `BOSS_PASSWORD` dari `.env`, lalu wajib ganti password.
+Login boss memakai username `@` + `BOSS_USERNAME` (default `@boss`) dan `BOSS_PASSWORD` dari `.env`, lalu wajib ganti password. Nama dan username boss bisa diganti sendiri di Pengaturan. `BOSS_USERNAME`/`BOSS_PASSWORD` hanya dipakai seed saat belum ada akun boss; seed ulang tidak membuat boss kedua.
 
 Cek sebelum commit: `npm run lint` dan `npm run build`.
 

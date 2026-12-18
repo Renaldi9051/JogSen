@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useActionState, useEffect, useRef, useTransition, type ReactNode } from "react";
-import { hapusLibur, simpanAturanLaporan, simpanJamKerja, tambahLibur, type FormResult } from "@/app/actions/boss";
+import { hapusLibur, simpanAkunBoss, simpanAturanLaporan, simpanJamKerja, tambahLibur, type FormResult } from "@/app/actions/boss";
 import { Field, Input, Switch, TimeInput } from "@/components/ui/Field";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { FormError } from "@/components/FormError";
@@ -147,5 +147,28 @@ export function HapusLiburButton({ id, label }: { id: string; label: string }) {
     >
       {pending ? "..." : "Hapus"}
     </button>
+  );
+}
+
+/** Nama dan username login boss sendiri. */
+export function AkunBossForm({ name, username }: { name: string; username: string }) {
+  return (
+    <SettingForm action={simpanAkunBoss} submitLabel="Simpan">
+      <Field label="Nama">
+        <Input name="name" required maxLength={100} autoComplete="name" defaultValue={name} />
+      </Field>
+      <Field label="Username" hint="Dipakai untuk login. Diawali @, huruf kecil, tanpa spasi">
+        <Input
+          name="username"
+          required
+          maxLength={31}
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          defaultValue={`@${username}`}
+        />
+      </Field>
+    </SettingForm>
   );
 }

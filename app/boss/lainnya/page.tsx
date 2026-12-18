@@ -5,7 +5,7 @@ import { getSetting } from "@/lib/setting";
 import { fmtHHMM } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Avatar } from "@/components/ui/Avatar";
-import { ChevronRightIcon, ClockIcon, LockIcon, MapPinIcon, ReportIcon } from "@/components/icons";
+import { ChevronRightIcon, ClockIcon, LockIcon, MapPinIcon, ReportIcon, UserIcon } from "@/components/icons";
 import { LogoutButton } from "@/components/LogoutButton";
 
 // Desain: Ui/BOSS "Lainnya boss (HP)". Menu HP saja; di PC isinya ada di sidebar.
@@ -34,6 +34,7 @@ export default async function LainnyaPage() {
           value={`${fmtHHMM(setting.jamMasuk)} +${setting.toleransiMenit}`}
         />
         <Row href="/boss/pengaturan#laporan" icon={<ReportIcon size={20} />} label="Aturan laporan & hari libur" value={setting.laporanWajib ? "Wajib" : "Tidak wajib"} />
+        <Row href="/boss/pengaturan#ubah-akun" icon={<UserIcon size={20} />} label="Nama & username" value={`@${me.username}`} />
         <Row href="/boss/pengaturan#password" icon={<LockIcon size={20} />} label="Ganti password" />
       </nav>
 

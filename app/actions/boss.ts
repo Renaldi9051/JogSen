@@ -140,6 +140,30 @@ export async function simpanAturanLaporan(_prev: FormResult, formData: FormData)
   return { ok: true, msg: "Aturan laporan disimpan" };
 }
 
+// ---------------------------------------------------------------- Akun boss
+
+/** Boss mengganti nama dan username login miliknya sendiri (tanpa konfirmasi password, keputusan 18 Des 2026). */
+export async function simpanAkunBoss(_prev: FormResult, formData: FormData): Promise<FormResult> {
+  const me = await requireBoss();
+  const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
+  const parsed = parseUsername(String(formData.get("username") ?? ""));
+  if (!name) return { error: "Nama wajib diisi" };
+  if (name.length > 100) return { error: "Nama maksimal 100 karakter" };
+  if (parsed.error !== undefined) return { error: parsed.error };
+  const { username } = parsed;
+
+  const pemilik = await db.user.findUnique({ where: { username }, select: { id: true } });
+  if (pemilik && pemilik.id !== me.id) return { error: "Username sudah dipakai" };
+  try {
+    await db.user.update({ where: { id: me.id }, data: { name, username } });
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") return { error: "Username sudah dipakai" };
+    throw e;
+  }
+  refresh();
+  return { ok: true, msg: username === me.username ? "Nama disimpan" : `Disimpan. Login berikutnya pakai @${username}` };
+}
+
 // ---------------------------------------------------------------- Hari libur
 
 export async function tambahLibur(_prev: FormResult, formData: FormData): Promise<FormResult> {

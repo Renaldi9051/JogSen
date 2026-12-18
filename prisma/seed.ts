@@ -34,17 +34,21 @@ async function main() {
     throw new Error("Env BOSS_USERNAME: 3–30 karakter huruf kecil, angka, titik, atau garis bawah");
   const password = requireEnv("BOSS_PASSWORD");
 
-  const boss = await db.user.upsert({
-    where: { username },
-    update: {},
-    create: {
-      name: "Boss",
-      username,
-      passwordHash: await bcrypt.hash(password, 10),
-      role: "BOSS",
-      mustChangePassword: true,
-    },
-  });
+  // Boss hanya dibuat kalau belum ada akun boss sama sekali. Boss bisa mengganti
+  // username-nya sendiri, jadi jangan dicari berdasarkan BOSS_USERNAME: seed ulang
+  // tidak boleh membuat akun boss kedua dengan password dari .env.
+  const ada = await db.user.findFirst({ where: { role: "BOSS" }, orderBy: { createdAt: "asc" } });
+  const boss =
+    ada ??
+    (await db.user.create({
+      data: {
+        name: "Boss",
+        username,
+        passwordHash: await bcrypt.hash(password, 10),
+        role: "BOSS",
+        mustChangePassword: true,
+      },
+    }));
 
   const setting = await db.setting.upsert({
     where: { id: 1 },
@@ -58,7 +62,7 @@ async function main() {
     },
   });
 
-  console.log(`Boss: @${boss.username}`);
+  console.log(ada ? `Boss sudah ada: @${boss.username} (BOSS_USERNAME/BOSS_PASSWORD tidak dipakai)` : `Boss dibuat: @${boss.username}`);
   console.log(
     `Setting: jam masuk ${setting.jamMasuk} +${setting.toleransiMenit} menit, ` +
       `radius kantor ${setting.officeRadiusM} m (titik kantor dikunci di lib/office.ts)`,

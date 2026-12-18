@@ -8,7 +8,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
 import { cn } from "@/components/ui/cn";
 import { GantiPasswordForm } from "@/components/GantiPasswordCard";
-import { AturanLaporanForm, HapusLiburButton, JamKerjaForm, TambahLiburForm } from "@/components/boss/PengaturanForms";
+import { AkunBossForm, AturanLaporanForm, HapusLiburButton, JamKerjaForm, TambahLiburForm } from "@/components/boss/PengaturanForms";
 
 // Desain: Ui/BOSS "Pengaturan". Kartu Hari Libur ditambahkan (ACUAN bagian 15).
 export default async function PengaturanPage() {
@@ -71,7 +71,11 @@ export default async function PengaturanPage() {
               <div className="text-[13px] break-all text-muted">@{me.username}</div>
             </div>
           </div>
-          <h3 id="password" className="text-sm font-semibold">
+          <h3 id="ubah-akun" className="text-sm font-semibold">
+            Nama & username
+          </h3>
+          <AkunBossForm name={me.name} username={me.username} />
+          <h3 id="password" className="border-t border-divider pt-4 text-sm font-semibold">
             Ganti password
           </h3>
           <GantiPasswordForm />
