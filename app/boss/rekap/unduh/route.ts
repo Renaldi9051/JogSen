@@ -5,12 +5,36 @@ import { todayWIB } from "@/lib/time";
 import { rekapBulan } from "@/lib/boss";
 import { colName, xlsxResponse, type Cell, type Row } from "@/lib/xlsx";
 import { pickMonth } from "@/lib/month";
-import { fmtBulan, fmtTanggalPanjang, fmtJam } from "@/lib/format";
+import { fmtBulan, fmtTanggalBulanTahun, fmtTanggalPanjang, fmtJam } from "@/lib/format";
+import type { RekapRow } from "@/lib/boss";
 
 const KOLOM = ["No", "Nama", "Email", "Jabatan", "Status akun", "Tepat waktu", "Telat", "Izin telat", "Perlu dicek", "Tidak hadir", "Sakit", "Izin", "Hari kerja dihitung", "Kehadiran"];
-const LEBAR = [5, 26, 28, 20, 12, 11, 9, 10, 11, 11, 9, 9, 13, 12];
+const LEBAR = [5, 26, 28, 20, 24, 11, 9, 10, 11, 11, 9, 9, 13, 12];
 
-/** Unduh rekap bulanan semua karyawan (Excel .xlsx, sudah tertata). */
+const baris = ({ user: u, summary: s }: RekapRow, i: number): Cell[] => [
+  i + 1,
+  u.name,
+  u.email,
+  u.jabatan ?? "-",
+  u.isActive
+    ? { v: "Aktif", s: "ok" }
+    : { v: `Nonaktif sejak ${u.deactivatedAt ? fmtTanggalBulanTahun(u.deactivatedAt) : "-"}`, s: "inactive" },
+  s.tepat,
+  s.telat,
+  s.izinTelat,
+  s.dicek,
+  s.tidakHadir,
+  s.sakit,
+  s.izin,
+  s.hariKerja,
+  s.persen === null ? { v: "-", s: "num" } : { v: s.persen / 100, s: "pct" },
+];
+
+/**
+ * Unduh rekap bulanan per karyawan (Excel .xlsx, sudah tertata). Sama dengan
+ * halaman Rekap: karyawan aktif dulu, akun nonaktif di bagian terpisah, tanpa
+ * angka gabungan (keputusan 17 Des 2026).
+ */
 export async function GET(req: Request) {
   const me = await getSession();
   if (!me || me.role !== "BOSS" || me.mustChangePassword) return new Response("Tidak diizinkan", { status: 403 });
@@ -28,34 +52,26 @@ export async function GET(req: Request) {
     { cells: [{ v: `Rekap Absen ${fmtBulan(month)}`, s: "title" }], height: 26 },
     [
       {
-        v: `Hari kerja dihitung: ${r.hariKerjaSampaiHariIni} dari ${r.hariKerjaBulan} hari · Rata-rata kehadiran: ${r.rataRata === null ? "-" : `${r.rataRata}%`} · Diunduh ${fmtTanggalPanjang(now)} ${fmtJam(now)} WIB`,
+        v: `Hari kerja dihitung: ${r.hariKerjaSampaiHariIni} dari ${r.hariKerjaBulan} hari · Diunduh ${fmtTanggalPanjang(now)} ${fmtJam(now)} WIB`,
         s: "sub",
       },
     ],
     [],
     { cells: KOLOM.map((k) => ({ v: k, s: "head" }) as Cell), height: 32 },
-    ...r.rows.map(({ user: u, summary: s }, i): Cell[] => [
-      i + 1,
-      u.name,
-      u.email,
-      u.jabatan ?? "-",
-      { v: u.isActive ? "Aktif" : "Nonaktif", s: u.isActive ? "ok" : "inactive" },
-      s.tepat,
-      s.telat,
-      s.izinTelat,
-      s.dicek,
-      s.tidakHadir,
-      s.sakit,
-      s.izin,
-      s.hariKerja,
-      s.persen === null ? { v: "-", s: "num" } : { v: s.persen / 100, s: "pct" },
-    ]),
+    ...(r.rows.length ? r.rows.map(baris) : [[{ v: `Belum ada data karyawan aktif di ${fmtBulan(month)}.`, s: "note" }] as Cell[]]),
     [],
+    ...(r.nonaktif.length
+      ? [
+          [{ v: "Karyawan nonaktif (dihitung sampai tanggal dinonaktifkan, tidak masuk rekap di atas)", s: "sub" }] as Cell[],
+          { cells: KOLOM.map((k) => ({ v: k, s: "head" }) as Cell), height: 32 },
+          ...r.nonaktif.map(baris),
+          [],
+        ]
+      : []),
     [{ v: "Kehadiran = (tepat waktu + telat + izin telat + perlu dicek) dibagi hari kerja dihitung. Perlu dicek tetap hadir sampai boss memutuskan; ditolak = tidak hadir.", s: "note" }],
     [{ v: "Izin telat = datang telat setelah mengajukan izin telat sebelum jam masuk; tidak dihitung telat.", s: "note" }],
     [{ v: "Sakit dan izin tidak dicatat tidak hadir, tetapi tetap dihitung hari kerja. Hari ini baru dihitung kalau karyawan sudah absen atau izin.", s: "note" }],
   ];
-  if (r.rows.length === 0) rows.splice(4, 0, [{ v: `Belum ada data karyawan di ${fmtBulan(month)}.`, s: "note" }]);
 
   return xlsxResponse(`rekap-absen-${month}.xlsx`, [
     {

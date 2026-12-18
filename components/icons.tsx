@@ -143,6 +143,12 @@ export const BanIcon = (p: P) => (
   </Svg>
 );
 
+export const TrashIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3" />
+  </Svg>
+);
+
 export const InfoIcon = (p: P) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="9" />
@@ -166,13 +172,6 @@ export const MapPinIcon = (p: P) => (
 export const ChevronRightIcon = (p: P) => (
   <Svg size={16} {...p}>
     <path d="M9 6l6 6-6 6" />
-  </Svg>
-);
-
-export const DeviceIcon = (p: P) => (
-  <Svg {...p}>
-    <rect x="6" y="2" width="12" height="20" rx="2.5" />
-    <path d="M11 18h2" />
   </Svg>
 );
 

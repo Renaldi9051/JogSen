@@ -69,14 +69,6 @@ export async function resetPassword(userId: string): Promise<ActionResult & { te
   return { ok: true, tempPassword: pw };
 }
 
-export async function resetPerangkat(userId: string): Promise<ActionResult> {
-  await requireBoss();
-  if (!(await karyawan(userId))) return { ok: false, msg: "Karyawan tidak ditemukan" };
-  await db.user.update({ where: { id: userId }, data: { deviceId: null, deviceLabel: null, deviceRegisteredAt: null } });
-  refresh();
-  return { ok: true, msg: "Perangkat direset. Login berikutnya akan mengunci perangkat baru." };
-}
-
 /** Nonaktifkan / aktifkan lagi. Riwayat tetap tersimpan; sesi yang sedang login langsung tidak berlaku. */
 export async function setAktif(userId: string, aktif: boolean): Promise<ActionResult> {
   await requireBoss();
@@ -90,7 +82,26 @@ export async function setAktif(userId: string, aktif: boolean): Promise<ActionRe
   return { ok: true, msg: aktif ? `${u.name} diaktifkan lagi` : `${u.name} dinonaktifkan` };
 }
 
-// ---------------------------------------------------------------- IP kantor
+/**
+ * Hapus akun karyawan beserta SEMUA datanya (absen, laporan, izin). Permanen.
+ * Boss harus mengetik nama karyawan; dicek ulang di sini, bukan hanya di dialog.
+ * Untuk karyawan resign yang datanya masih mau disimpan, pakai setAktif(false).
+ */
+export async function hapusKaryawan(userId: string, namaDiketik: string): Promise<ActionResult> {
+  await requireBoss();
+  const u = await karyawan(userId);
+  if (!u) return { ok: false, msg: "Karyawan tidak ditemukan" };
+  if (String(namaDiketik ?? "").trim() !== u.name.trim()) return { ok: false, msg: "Nama yang diketik tidak sama" };
+  await db.$transaction([
+    db.attendance.updateMany({ where: { reviewedById: userId }, data: { reviewedById: null } }),
+    db.attendance.deleteMany({ where: { userId } }),
+    db.progressReport.deleteMany({ where: { userId } }),
+    db.izin.deleteMany({ where: { userId } }),
+    db.user.delete({ where: { id: userId } }),
+  ]);
+  refresh();
+  return { ok: true, msg: `Akun ${u.name} dihapus` };
+}
 
 // ---------------------------------------------------------------- Pengaturan
 

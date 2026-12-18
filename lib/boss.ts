@@ -28,8 +28,6 @@ export const karyawanSelect = {
   jabatan: true,
   isActive: true,
   deactivatedAt: true,
-  deviceId: true,
-  deviceLabel: true,
   createdAt: true,
 } as const;
 
@@ -50,12 +48,13 @@ export function endFor(u: KaryawanRow, today: string) {
 /**
  * Ringkasan per karyawan untuk rentang tanggal `from`..`to` (mis. satu bulan).
  * Karyawan yang ikut: dibuat sebelum/selama rentang, dan aktif atau
- * dinonaktifkan setelah rentang dimulai.
+ * dinonaktifkan setelah rentang dimulai. `aktifSaja`: hanya akun aktif
+ * (akun nonaktif tidak ikut hitungan gabungan, keputusan 17 Des 2026).
  */
-export async function rekapRange(from: string, to: string, hariKerja: number[], today = todayWIB()) {
+export async function rekapRange(from: string, to: string, hariKerja: number[], today = todayWIB(), aktifSaja = false) {
   const end = to < today ? to : today;
   const users = await db.user.findMany({
-    where: { role: "KARYAWAN" },
+    where: { role: "KARYAWAN", ...(aktifSaja ? { isActive: true } : {}) },
     select: karyawanSelect,
     orderBy: { name: "asc" },
   });
@@ -87,19 +86,20 @@ export async function rekapRange(from: string, to: string, hariKerja: number[], 
 
 export type RekapRow = { user: Awaited<ReturnType<typeof rekapRange>>["rows"][number]["user"]; summary: Summary };
 
-/** Rekap satu bulan semua karyawan + angka ringkas untuk kartu atas. */
+/**
+ * Rekap satu bulan, per karyawan (tanpa angka gabungan; keputusan 17 Des 2026).
+ * `rows`: akun aktif. `nonaktif`: akun yang sudah dinonaktifkan tetapi masih
+ * sempat aktif di bulan itu, dihitung sampai tanggal dinonaktifkan, dipisah.
+ */
 export async function rekapBulan(month: string, hariKerja: number[], today = todayWIB()) {
   const { first, last } = monthRange(month);
-  const [{ rows, workDays }, workDaysBulan] = await Promise.all([
+  const [{ rows: semua, workDays }, workDaysBulan] = await Promise.all([
     rekapRange(first, last, hariKerja, today),
     workDaysBetween(first, last, hariKerja),
   ]);
-  const persen = rows.map((r) => r.summary.persen).filter((p): p is number => p !== null);
   return {
-    rows,
-    rataRata: persen.length ? Math.round(persen.reduce((a, b) => a + b, 0) / persen.length) : null,
-    totalTelat: rows.reduce((n, r) => n + r.summary.telat, 0),
-    totalIzinTelat: rows.reduce((n, r) => n + r.summary.izinTelat, 0),
+    rows: semua.filter((r) => r.user.isActive),
+    nonaktif: semua.filter((r) => !r.user.isActive),
     hariKerjaSampaiHariIni: workDays.length,
     hariKerjaBulan: workDaysBulan.length,
   };
@@ -115,12 +115,12 @@ export type BarHari = { date: string; state: "persen" | "berjalan" | "libur" | "
 /**
  * Grafik "Kehadiran Minggu Ini": satu batang per hari kerja dalam seminggu
  * (Setting.hariKerja). Hari yang sudah lewat: persen dari baris summarize()
- * semua karyawan. Hari ini: "berjalan" tanpa persen (keputusan 11 Des 2026).
+ * semua karyawan aktif (akun nonaktif tidak dihitung). Hari ini: "berjalan" tanpa persen (keputusan 11 Des 2026).
  */
 export async function kehadiranMingguIni(hariKerja: number[], today = todayWIB()) {
   const senin = mondayOf(today);
   const minggu = addDays(senin, 6);
-  const { rows, workDays } = await rekapRange(senin, minggu, hariKerja, today);
+  const { rows, workDays } = await rekapRange(senin, minggu, hariKerja, today, true);
   const kerja = new Set(workDays);
   const hari = [...Array(7).keys()].map((i) => addDays(senin, i)).filter((d) => hariKerja.includes(weekdayOf(d)));
 

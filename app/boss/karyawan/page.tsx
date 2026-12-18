@@ -19,7 +19,7 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
   const all = await db.user.findMany({
     where: { role: "KARYAWAN" },
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
-    select: { id: true, name: true, email: true, jabatan: true, isActive: true, deviceId: true, deviceLabel: true, lastLoginAt: true },
+    select: { id: true, name: true, email: true, jabatan: true, isActive: true, lastLoginAt: true },
   });
   const aktif = all.filter((u) => u.isActive).length;
   const ql = q.toLowerCase();
@@ -33,7 +33,6 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
     ) : (
       <Chip tone="active">Aktif</Chip>
     );
-  const perangkat = (u: (typeof all)[number]) => (!u.isActive ? "-" : u.deviceId ? "Terkunci" : "Belum terdaftar");
 
   const search = (
     <form role="search">
@@ -80,7 +79,7 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
                 >
                   <div className={cn("truncate text-sm font-semibold", !u.isActive && "text-muted")}>{u.name}</div>
                   <div className={cn("text-xs", u.isActive && !u.lastLoginAt ? "text-late-fg" : "text-muted")}>
-                    {!u.isActive ? "Nonaktif" : !u.lastLoginAt ? "Belum pernah login" : `Perangkat ${u.deviceId ? "terkunci" : "belum terdaftar"} · Aktif`}
+                    {!u.isActive ? "Nonaktif" : !u.lastLoginAt ? "Belum pernah login" : "Aktif"}
                   </div>
                 </KaryawanKartuHP>
               ))}
@@ -101,9 +100,8 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
                 <thead>
                   <tr>
                     <th>Karyawan</th>
-                    <th className="w-[120px]">Perangkat</th>
                     <th className="w-[110px]">Status</th>
-                    <th className="w-[230px]">Aksi</th>
+                    <th className="w-[250px]">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -115,9 +113,6 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
                           {u.email}
                           {u.jabatan && ` · ${u.jabatan}`}
                         </div>
-                      </td>
-                      <td className="text-[13px]" title={u.deviceLabel ?? undefined}>
-                        {perangkat(u)}
                       </td>
                       <td>{status(u)}</td>
                       <td>
