@@ -244,7 +244,8 @@ export default async function BossDashboard() {
           <div className="hidden lg:block">
             <Card>
               <CardHeader title="Kehadiran Minggu Ini" />
-              <div className="flex h-44 items-end gap-2.5">
+              {/* Layar pendek (mis. laptop dengan skala 125%): grafik dipendekkan supaya dashboard kosong tidak perlu di-scroll. */}
+              <div className="flex h-44 items-end gap-2.5 [@media(max-height:820px)]:h-32">
                 {minggu.map((b) => (
                   <div key={b.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
                     <span className="text-xs font-semibold">
