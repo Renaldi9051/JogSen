@@ -1,0 +1,63 @@
+# Setiap push ke main: cek lint + build dulu, kalau lolos deploy ke VPS lewat SSH.
+# Di VPS, kunci SSH ini hanya boleh menjalankan scripts/deploy.sh (lihat scripts/setup-vps.sh).
+# Secrets yang dibutuhkan: VPS_HOST, VPS_PORT, VPS_USER, VPS_HOST_KEY, VPS_SSH_KEY.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Deploy berurutan; push baru tidak membatalkan deploy yang sedang jalan.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  cek:
+    name: Lint + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+
+  deploy:
+    name: Deploy ke VPS
+    needs: cek
+    runs-on: ubuntu-latest
+    steps:
+      - name: Jalankan scripts/deploy.sh di VPS
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          PORT: ${{ secrets.VPS_PORT }}
+          USERNAME: ${{ secrets.VPS_USER }}
+          HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$SSH_KEY" ] || [ -z "$HOST_KEY" ]; then
+            echo "::warning::Secrets VPS belum diisi, deploy dilewati. Lihat README bagian Deploy otomatis."
+            exit 0
+          fi
+          PORT="${PORT:-22}"
+          USERNAME="${USERNAME:-deploy}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ "$PORT" = "22" ]; then h="$HOST"; else h="[$HOST]:$PORT"; fi
+          printf '%s %s\n' "$h" "$HOST_KEY" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "$PORT" \
+            -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            -o ServerAliveInterval=30 \
+            "$USERNAME@$HOST"

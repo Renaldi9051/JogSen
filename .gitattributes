@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Skrip shell selalu LF supaya jalan di VPS Linux
+*.sh text eol=lf
