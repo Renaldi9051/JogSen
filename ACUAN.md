@@ -737,7 +737,7 @@ Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke ko
 - **Hari kerja** = hari dalam seminggu ada di `Setting.hariKerja` **dan** tanggalnya tidak ada di `HariLibur`. Logikanya ada di `isWorkDay()` / `workDaysBetween()` di `lib/workday.ts`.
 - Hari libur tidak dihitung sebagai hari kerja di rekap, jadi tidak ada yang tercatat "tidak hadir" di tanggal merah.
 - **Absen di luar hari kerja** (akhir pekan atau hari libur) **ditolak** dengan pesan "Hari ini bukan hari kerja".
-- **Hari ini di rekap**: hari ini baru dihitung sebagai hari kerja (penyebut persentase kehadiran) kalau karyawan **sudah absen**. Kalau belum, hari ini tampil "Belum absen" dan tidak dihitung "Tidak hadir", supaya persentase tidak turun sejak pagi. Hari sebelum akun dibuat juga tidak dihitung.
+- **Hari ini di rekap**: (penyebut persentase diganti 22 Des 2026, lihat "Persentase kehadiran") hari ini baru dihitung sebagai hari kerja (penyebut persentase kehadiran) kalau karyawan **sudah absen**. Kalau belum, hari ini tampil "Belum absen" dan tidak dihitung "Tidak hadir", supaya persentase tidak turun sejak pagi. Hari sebelum akun dibuat juga tidak dihitung.
 - Perhitungan ini hanya ada di **satu fungsi**, `summarize()` di `lib/rekap.ts` (dengan `workDaysBetween()` dari `lib/workday.ts`). Riwayat karyawan dan rekap boss memakai fungsi yang **sama**, jangan dihitung ulang terpisah.
 
 ### Halaman boss (fase 5)
@@ -752,7 +752,7 @@ Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke ko
 - **Detail karyawan**: bagian atas mengikuti desain (profil, 4 angka, hari kerja, tingkat kehadiran 3 bulan terakhir, ringkasan). Bagian bawah **diganti** dengan daftar absen harian karyawan itu di bulan terpilih (jam, jarak, status, alasan flags, Sah/Tolak) dan laporan progress-nya bulan itu. Tabel "Absen Hari Ini" semua karyawan dan kalimat analisis otomatis di desain tidak dibuat.
 - **Kalender kehadiran** di detail karyawan (16 Des 2026), di atas daftar absen harian. Satu kotak per tanggal, warnanya sama dengan chip status: tepat (hijau), telat (kuning), perlu dicek (ungu), tidak hadir/ditolak (merah), sakit/izin (biru, huruf S/I di HP), libur (abu-abu + keterangan). Hari ini diberi garis tepi. Status diambil dari baris `summarize()`, tidak dihitung ulang. Keterangan warna dilengkapi jumlah harinya. Tombol ‹ › di judul kalender pindah ke bulan sebelum/sesudah (mengganti `?bulan=` seluruh halaman, lalu menggulir ke kalender). Batasnya bulan akun dibuat sampai bulan ini.
 - **Grafik "Kehadiran Minggu Ini"**: hari yang sudah lewat memakai persen dari `summarize()`. Hari ini tampil "Berjalan" tanpa persen (angka hadir hari ini ada di kartu atas).
-- **Kartu "Hari kerja" di Rekap**: hari kerja sampai hari ini (penyebut persentase), dengan keterangan jumlah hari kerja sebulan penuh.
+- **Kartu "Hari kerja" di Rekap**: (diganti 22 Des 2026) jumlah hari kerja sebulan penuh (penyebut persentase), dengan keterangan berapa yang sudah berjalan.
 - **Rumus kehadiran**: (tepat + telat + perlu dicek) / hari kerja yang dihitung. "Perlu dicek" tetap hadir sampai boss memutuskan; ditolak = tidak hadir.
 - **Pengaturan**: kartu "Laporan Progress" diberi tombol simpan sendiri. Kartu **Hari Libur** (tambah/hapus, tanggal + keterangan) ada di halaman ini. Batas nilai: toleransi 0–240 menit, radius 20–2000 m, minimal satu hari kerja. Mengubah hari kerja ikut mengubah hitungan rekap bulan-bulan sebelumnya (hari kerja tidak disimpan per tanggal).
 
@@ -763,7 +763,7 @@ Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke ko
 - **Langsung berlaku**, tanpa persetujuan boss. Tidak bisa diubah atau dibatalkan.
 - Ditolak server kalau: bukan hari kerja, **sudah absen**, atau sudah izin hari ini. Sebaliknya, **setelah izin tidak bisa absen** hari itu.
 - **Laporan (16 Des 2026)**: **Sakit** tidak perlu laporan (form dinonaktifkan: "Kamu tercatat sakit hari ini, tidak perlu mengisi laporan"). **Izin** tetap **wajib** mengisi laporan walau tidak absen, dengan batas jam dan aturan terlambat/terkunci yang sama, dan ikut daftar "Belum mengisi" kalau belum.
-- **Rekap** (tetap lewat `summarize()`): hari izin tampil "Sakit" / "Izin", **tidak dihitung "Tidak hadir"**, tetapi **tetap dihitung hari kerja** dan **tidak menambah kehadiran**. Jadi persentase kehadiran = kehadiran nyata: hadir / hari kerja, dan hari sakit/izin ikut di penyebut. Hari ini ikut dihitung begitu karyawan izin, sama seperti sudah absen.
+- **Rekap** (tetap lewat `summarize()`): hari izin tampil "Sakit" / "Izin", **tidak dihitung "Tidak hadir"**, tetapi **tetap dihitung hari kerja** dan **tidak menambah kehadiran**. Jadi persentase kehadiran = kehadiran nyata: hadir / hari kerja, dan hari sakit/izin ikut di penyebut (penyebutnya sejak 22 Des 2026: semua hari kerja sebulan). Hari ini ikut dihitung begitu karyawan izin, sama seperti sudah absen.
 - Karyawan melihat izinnya sendiri (jenis + alasan) di beranda dan riwayat, plus angka "Sakit / izin".
 - Boss melihat izin di:
   - dashboard (kartu "Sakit / izin" + baris di Absen Hari Ini, dengan alasan)
@@ -832,6 +832,16 @@ Mengikuti bagian 10, dengan penyesuaian berikut (langkah lengkap di `README.md`)
 - **Karyawan mengganti username sendiri (18 Des 2026)**: di Akun (PC: kartu Ganti Username; HP: baris Ganti username), action `gantiUsername`, tanpa konfirmasi password (keputusan pemilik). Hanya username; nama dan jabatan tetap diatur boss. Aturan username sama (`lib/username.ts`), harus unik dan berbeda dari yang sekarang. Setiap perubahan dicatat di tabel `PerubahanUsername` (lama, baru, waktu). Boss melihat perubahan 7 hari terakhir: kartu "Perubahan Username" di dashboard (PC dan HP, tidak tampil kalau kosong) dan label "dulu @lama" di Kelola Karyawan. Riwayat ikut terhapus saat akun karyawan dihapus.
 - **Boss mengubah jabatan karyawan (18 Des 2026)**: tombol pensil "Ubah jabatan" di kolom Aksi Kelola Karyawan (HP: menu "..." pada kartu), action `ubahJabatan`. Kosong = tanpa jabatan, maksimal 100 karakter. Daftar karyawan memakai format baris 1 "Nama · Jabatan", baris 2 "@username".
 - **Scroll di PC (18 Des 2026)**: bingkai dan sidebar diam setinggi layar, hanya isi halaman (`main`) yang di-scroll (`components/layout/AppShell.tsx`). HP tetap scroll halaman biasa. Scrollbar di semua area bergaya tema: tipis, pil, warna krem, oranye saat ditarik (`app/globals.css`). Grafik "Kehadiran Minggu Ini" di dashboard boss dipendekkan di layar dengan tinggi kurang dari 820 px supaya dashboard kosong tidak perlu di-scroll.
+
+### Persentase kehadiran (22 Des 2026)
+
+Menggantikan penyebut persentase di catatan "Hari ini di rekap", "Kartu Hari kerja di Rekap", dan "Izin / sakit".
+
+- **Rumus**: kehadiran = (tepat waktu + telat + izin telat + perlu dicek) dibagi **semua hari kerja di bulan itu**, termasuk hari yang belum lewat. Hadir dihitung sampai hari ini. Jadi persen naik seiring bulan berjalan (awal bulan kecil, penuh di akhir bulan kalau selalu hadir).
+- **Dinamis**: hari kerja = hari sesuai Pengaturan dikurangi Hari Libur, dihitung ulang setiap halaman dibuka. Kalau boss menambah atau menghapus hari libur, penyebut dan persen langsung ikut berubah.
+- **Batas per karyawan**: hari sebelum akun dibuat tidak ikut penyebut. Akun nonaktif: penyebut hanya sampai tanggal dinonaktifkan.
+- Hari sakit/izin tetap ikut penyebut dan tidak menambah hadir. "Tidak hadir" tetap hanya hari yang sudah lewat (hari ini baru kalau sudah absen/izin), jadi tidak berubah.
+- Berlaku di semua tempat yang memakai `summarize()` (`lib/rekap.ts`): Rekap boss, detail rekap per karyawan (termasuk batang 3 bulan), Riwayat karyawan, dan kedua Excel. Kartu/kolom "Hari kerja" menampilkan jumlah hari kerja sebulan (penyebut) plus "N sudah berjalan". Grafik "Kehadiran Minggu Ini" tetap persen per hari (hadir / karyawan aktif hari itu), tidak berubah.
 
 ### Catatan terbuka
 
