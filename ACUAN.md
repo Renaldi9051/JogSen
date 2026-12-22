@@ -751,7 +751,7 @@ Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke ko
   - Teks ditulis sebagai inline string, jadi isi buatan pengguna tidak pernah dijalankan sebagai formula.
 - **Detail karyawan**: bagian atas mengikuti desain (profil, 4 angka, hari kerja, tingkat kehadiran 3 bulan terakhir, ringkasan). Bagian bawah **diganti** dengan daftar absen harian karyawan itu di bulan terpilih (jam, jarak, status, alasan flags, Sah/Tolak) dan laporan progress-nya bulan itu. Tabel "Absen Hari Ini" semua karyawan dan kalimat analisis otomatis di desain tidak dibuat.
 - **Kalender kehadiran** di detail karyawan (16 Des 2026), di atas daftar absen harian. Satu kotak per tanggal, warnanya sama dengan chip status: tepat (hijau), telat (kuning), perlu dicek (ungu), tidak hadir/ditolak (merah), sakit/izin (biru, huruf S/I di HP), libur (abu-abu + keterangan). Hari ini diberi garis tepi. Status diambil dari baris `summarize()`, tidak dihitung ulang. Keterangan warna dilengkapi jumlah harinya. Tombol ‹ › di judul kalender pindah ke bulan sebelum/sesudah (mengganti `?bulan=` seluruh halaman, lalu menggulir ke kalender). Batasnya bulan akun dibuat sampai bulan ini.
-- **Grafik "Kehadiran Minggu Ini"**: hari yang sudah lewat memakai persen dari `summarize()`. Hari ini tampil "Berjalan" tanpa persen (angka hadir hari ini ada di kartu atas).
+- **Grafik "Kehadiran Minggu Ini"**: (dihapus dari dashboard 22 Des 2026, lihat "Dashboard boss tanpa grafik mingguan") hari yang sudah lewat memakai persen dari `summarize()`. Hari ini tampil "Berjalan" tanpa persen (angka hadir hari ini ada di kartu atas).
 - **Kartu "Hari kerja" di Rekap**: (diganti 22 Des 2026) jumlah hari kerja sebulan penuh (penyebut persentase), dengan keterangan berapa yang sudah berjalan.
 - **Rumus kehadiran**: (tepat + telat + perlu dicek) / hari kerja yang dihitung. "Perlu dicek" tetap hadir sampai boss memutuskan; ditolak = tidak hadir.
 - **Pengaturan**: kartu "Laporan Progress" diberi tombol simpan sendiri. Kartu **Hari Libur** (tambah/hapus, tanggal + keterangan) ada di halaman ini. Batas nilai: toleransi 0–240 menit, radius 20–2000 m, minimal satu hari kerja. Mengubah hari kerja ikut mengubah hitungan rekap bulan-bulan sebelumnya (hari kerja tidak disimpan per tanggal).
@@ -791,7 +791,7 @@ Cukup gambar statis seperti di desain, ditambah link "Buka di Google Maps" ke ko
 ### Hapus akun, akun nonaktif, rekap per karyawan (17 Des 2026)
 
 - **Hapus akun karyawan**: tombol tempat sampah di Kelola Karyawan, untuk akun aktif maupun nonaktif. Menghapus akun **beserta semua absen, laporan, dan izinnya**, permanen. Konfirmasi wajib mengetik nama karyawan; nama dicek ulang di server action (`hapusKaryawan`). Untuk karyawan resign yang datanya masih mau disimpan, tetap pakai Nonaktifkan.
-- **Akun nonaktif tidak ikut hitungan gabungan**: tidak masuk tabel utama Rekap Absen dan grafik "Kehadiran Minggu Ini" di dashboard. Di Rekap Absen (halaman dan Excel) akun nonaktif tampil di kotak terpisah **"Karyawan Nonaktif"** dengan kolom yang sama + tanggal nonaktif, dihitung sampai tanggal dinonaktifkan. Hanya akun yang masih sempat aktif di bulan itu yang muncul.
+- **Akun nonaktif tidak ikut hitungan gabungan**: tidak masuk tabel utama Rekap Absen (grafik "Kehadiran Minggu Ini" di dashboard sudah dihapus 22 Des 2026). Di Rekap Absen (halaman dan Excel) akun nonaktif tampil di kotak terpisah **"Karyawan Nonaktif"** dengan kolom yang sama + tanggal nonaktif, dihitung sampai tanggal dinonaktifkan. Hanya akun yang masih sempat aktif di bulan itu yang muncul.
 - **Rekap per karyawan saja**: kartu "Rata-rata kehadiran" dan "Total telat bulan ini" dihapus (juga rata-rata di Excel). Info hari kerja tetap ada. Ini mengganti kartu ringkasan di desain Rekap Absen.
 - Tombol ikon di Kelola Karyawan (nonaktifkan ⊘, hapus) diberi keterangan saat di-hover / difokus keyboard.
 
@@ -831,7 +831,7 @@ Mengikuti bagian 10, dengan penyesuaian berikut (langkah lengkap di `README.md`)
 - **Boss mengganti nama dan username sendiri (18 Des 2026)**: di Pengaturan → Akun Boss (HP: Lainnya → Nama & username), action `simpanAkunBoss`. Tanpa konfirmasi password (keputusan pemilik). Username mengikuti aturan yang sama (`lib/username.ts`) dan harus unik; sesi tetap berjalan, login berikutnya pakai username baru. Karyawan bisa mengganti username sendiri (lihat catatan berikutnya). Seed hanya membuat akun boss kalau belum ada akun berperan BOSS, supaya seed ulang setelah boss ganti username tidak membuat boss kedua dengan password dari `.env`.
 - **Karyawan mengganti username sendiri (18 Des 2026)**: di Akun (PC: kartu Ganti Username; HP: baris Ganti username), action `gantiUsername`, tanpa konfirmasi password (keputusan pemilik). Hanya username; nama dan jabatan tetap diatur boss. Aturan username sama (`lib/username.ts`), harus unik dan berbeda dari yang sekarang. Setiap perubahan dicatat di tabel `PerubahanUsername` (lama, baru, waktu). Boss melihat perubahan 7 hari terakhir: kartu "Perubahan Username" di dashboard (PC dan HP, tidak tampil kalau kosong) dan label "dulu @lama" di Kelola Karyawan. Riwayat ikut terhapus saat akun karyawan dihapus.
 - **Boss mengubah jabatan karyawan (18 Des 2026)**: tombol pensil "Ubah jabatan" di kolom Aksi Kelola Karyawan (HP: menu "..." pada kartu), action `ubahJabatan`. Kosong = tanpa jabatan, maksimal 100 karakter. Daftar karyawan memakai format baris 1 "Nama · Jabatan", baris 2 "@username".
-- **Scroll di PC (18 Des 2026)**: bingkai dan sidebar diam setinggi layar, hanya isi halaman (`main`) yang di-scroll (`components/layout/AppShell.tsx`). HP tetap scroll halaman biasa. Scrollbar di semua area bergaya tema: tipis, pil, warna krem, oranye saat ditarik (`app/globals.css`). Grafik "Kehadiran Minggu Ini" di dashboard boss dipendekkan di layar dengan tinggi kurang dari 820 px supaya dashboard kosong tidak perlu di-scroll.
+- **Scroll di PC (18 Des 2026)**: bingkai dan sidebar diam setinggi layar, hanya isi halaman (`main`) yang di-scroll (`components/layout/AppShell.tsx`). HP tetap scroll halaman biasa. Scrollbar di semua area bergaya tema: tipis, pil, warna krem, oranye saat ditarik (`app/globals.css`).
 
 ### Persentase kehadiran (22 Des 2026)
 
@@ -841,7 +841,7 @@ Menggantikan penyebut persentase di catatan "Hari ini di rekap", "Kartu Hari ker
 - **Dinamis**: hari kerja = hari sesuai Pengaturan dikurangi Hari Libur, dihitung ulang setiap halaman dibuka. Kalau boss menambah atau menghapus hari libur, penyebut dan persen langsung ikut berubah.
 - **Batas per karyawan**: hari sebelum akun dibuat tidak ikut penyebut. Akun nonaktif: penyebut hanya sampai tanggal dinonaktifkan.
 - Hari sakit/izin tetap ikut penyebut dan tidak menambah hadir. "Tidak hadir" tetap hanya hari yang sudah lewat (hari ini baru kalau sudah absen/izin), jadi tidak berubah.
-- Berlaku di semua tempat yang memakai `summarize()` (`lib/rekap.ts`): Rekap boss, detail rekap per karyawan (termasuk batang 3 bulan), Riwayat karyawan, dan kedua Excel. Kartu/kolom "Hari kerja" menampilkan jumlah hari kerja sebulan (penyebut) plus "N sudah berjalan". Grafik "Kehadiran Minggu Ini" tetap persen per hari (hadir / karyawan aktif hari itu), tidak berubah.
+- Berlaku di semua tempat yang memakai `summarize()` (`lib/rekap.ts`): Rekap boss, detail rekap per karyawan (termasuk batang 3 bulan), Riwayat karyawan, dan kedua Excel. Kartu/kolom "Hari kerja" menampilkan jumlah hari kerja sebulan (penyebut) plus "N sudah berjalan".
 
 ### Hari libur ditambah setelah absen (22 Des 2026)
 
@@ -864,6 +864,10 @@ Menggantikan penyebut persentase di catatan "Hari ini di rekap", "Kartu Hari ker
 - Boss memutuskan di dashboard (kartu "Pulang Cepat": semua permintaan hari ini + yang masih menunggu dari hari sebelumnya, tombol Setujui / Tolak dengan konfirmasi). Keputusan final, tidak bisa diganti (action `putuskanPulangCepat`).
 - **Hanya keterangan**: tidak mengubah hitungan hadir, telat, atau persentase (`summarize()` tidak membaca tabel ini). Disetujui atau ditolak, hari itu tetap hadir.
 - Tampil juga di baris "Absen Hari Ini" dashboard, absen harian detail karyawan, dan Excel per karyawan (kolom "Pulang cepat"). Ikut terhapus saat akun karyawan dihapus.
+
+### Dashboard boss tanpa grafik mingguan (22 Des 2026)
+
+- Kartu **"Kehadiran Minggu Ini"** dihapus dari dashboard boss (permintaan pemilik), beserta fungsinya (`kehadiranMingguIni`). Kolom kanan dashboard PC sekarang: Pulang Cepat, Perubahan Username (kalau ada), lalu Laporan Terbaru. Persentase kehadiran tetap ada di Rekap Absen.
 
 ### Catatan terbuka
 
