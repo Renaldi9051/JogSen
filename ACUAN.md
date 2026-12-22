@@ -869,6 +869,18 @@ Menggantikan penyebut persentase di catatan "Hari ini di rekap", "Kartu Hari ker
 
 - Kartu **"Kehadiran Minggu Ini"** dihapus dari dashboard boss (permintaan pemilik), beserta fungsinya (`kehadiranMingguIni`). Kolom kanan dashboard PC sekarang: Pulang Cepat, Perubahan Username (kalau ada), lalu Laporan Terbaru. Persentase kehadiran tetap ada di Rekap Absen.
 
+### Cuti (22 Des 2026)
+
+Keputusan pemilik: perlu persetujuan boss, tidak mengurangi persen, tanpa jatah, kotak dashboard berisi menunggu + hari ini + mendatang.
+
+- Model `Cuti`: `userId`, `mulai`, `selesai` (`"YYYY-MM-DD"` WIB, inklusif), `alasan` (wajib, maks. 500), `status` (`MENUNGGU | DISETUJUI | DITOLAK`), `createdAt`, `diputuskanAt`. Enum status dipakai bersama pulang cepat, diganti nama `StatusPulang` → `StatusPengajuan`.
+- **Karyawan mengajukan** dari beranda (kartu "Cuti"): tanggal mulai, selesai, alasan. Aturan server (`ajukanCuti`): mulai tidak sebelum hari ini dan paling jauh 1 tahun ke depan, selesai ≥ mulai, maks. 30 hari kalender per pengajuan, harus berisi minimal satu hari kerja, tidak bertumpuk dengan cuti lain yang menunggu/disetujui, mulai hari ini ditolak kalau sudah absen/sakit/izin hari ini. Kartu menampilkan pengajuan yang belum lewat beserta statusnya; yang masih menunggu bisa dibatalkan (dihapus).
+- **Boss memutuskan** di dashboard (kotak "Cuti" di kolom kanan PC / di bawah ringkasan HP): bagian Menunggu persetujuan (Setujui / Tolak dengan konfirmasi), Cuti hari ini, Akan datang. Jumlah hari kerja tiap cuti dihitung ulang dari Setting + Hari Libur. Keputusan final.
+- **Hitungan** (`summarize()`, status harian `cuti`): hari kerja dalam cuti DISETUJUI tanpa absen tampil "Cuti", bukan hadir, bukan tidak hadir, dan **keluar dari pembagi persen** (contoh: 23 hari kerja, cuti 3, hadir 20 → 20 ÷ 20 = 100%). Ini mengubah rumus di "Persentase kehadiran": pembagi = hari kerja sebulan dikurangi hari libur **dan hari cuti**. Cuti mendatang yang sudah disetujui ikut dikeluarkan. Kalau ternyata ada absen di hari cuti, absen menang. Cuti menang atas sakit/izin. Cuti menunggu/ditolak tidak berpengaruh.
+- Selama cuti disetujui: absen dan izin ditolak server, panel absen tampil "Cuti", kartu laporan dan form izin disembunyikan, laporan tidak perlu diisi (form nonaktif), tidak masuk "Belum absen" maupun "Belum mengisi".
+- **Tampil di**: Absen Hari Ini dashboard (chip Cuti), kolom **Cuti** di Rekap Absen (jumlah hari kerja cuti bulan itu, termasuk yang akan datang) dan Excel bulanan, detail karyawan (batang "Cuti", kotak "Cuti N hari kerja di <bulan>" berisi periode + status di atas kalender, sel kalender warna teal "Cuti"/"C" termasuk tanggal mendatang, kartu Hari Kerja "di luar N hari cuti"), Excel per karyawan (status Cuti + baris "Cuti (hari kerja)"), beranda dan Riwayat karyawan (angka Cuti), kalender laporan karyawan. Warna teal (`cuti-bg` / `cuti-fg`, batang `bar-cuti`). Tidak ada di desain `Ui/`.
+- Ikut terhapus saat akun karyawan dihapus.
+
 ### Catatan terbuka
 
 - **Hitungan "Telat N menit"**: belum diputuskan. Sementara dihitung dari batas jam masuk + toleransi (masuk 08.27, batas 08.15 = "Telat 12 menit"). Logikanya hanya ada di satu fungsi, `lateMinutes()` di `lib/time.ts`. Status telat (`isLate`) tidak terpengaruh.
