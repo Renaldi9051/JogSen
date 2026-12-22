@@ -843,6 +843,13 @@ Menggantikan penyebut persentase di catatan "Hari ini di rekap", "Kartu Hari ker
 - Hari sakit/izin tetap ikut penyebut dan tidak menambah hadir. "Tidak hadir" tetap hanya hari yang sudah lewat (hari ini baru kalau sudah absen/izin), jadi tidak berubah.
 - Berlaku di semua tempat yang memakai `summarize()` (`lib/rekap.ts`): Rekap boss, detail rekap per karyawan (termasuk batang 3 bulan), Riwayat karyawan, dan kedua Excel. Kartu/kolom "Hari kerja" menampilkan jumlah hari kerja sebulan (penyebut) plus "N sudah berjalan". Grafik "Kehadiran Minggu Ini" tetap persen per hari (hadir / karyawan aktif hari itu), tidak berubah.
 
+### Hari libur ditambah setelah absen (22 Des 2026)
+
+- Kalau boss menambah hari libur (atau mengubah hari kerja) untuk tanggal yang sudah ada absen/izin, tanggal itu tampil **"Libur"** (status `libur` di `summarize()`) dan **tidak dihitung** apa pun: bukan tepat/telat/sakit/izin, bukan hari kerja, tidak menambah hadir. Sebelumnya absennya tetap tampil Telat dan ikut hitungan Telat.
+- Datanya tidak dihapus: jam masuk tetap terlihat di daftar absen harian, dan kalau libur dihapus lagi statusnya kembali seperti semula.
+- Kalender Kehadiran boss menampilkan **keterangan libur** yang diisi boss di sel tanggal (PC), lengkap di tooltip, termasuk catatan "ada absen HH.mm, tidak dihitung". Kalender laporan karyawan menampilkan keterangan libur di tooltip.
+- Dashboard boss dan beranda karyawan: kalau hari ini dijadikan libur setelah ada yang absen, absen hari ini tampil Libur dan tidak masuk angka hadir/telat.
+
 ### Kalender laporan progress (22 Des 2026)
 
 - Halaman Laporan Progress karyawan diberi kartu **Kalender Laporan** (PC: kolom kanan di atas "Laporan Sebelumnya"; HP: di bawah form). Tanggal sejak akun dibuat sampai hari ini bisa dipilih; tanggal nanti dan sebelum akun dibuat tidak bisa.
