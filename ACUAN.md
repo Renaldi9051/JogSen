@@ -843,6 +843,21 @@ Menggantikan penyebut persentase di catatan "Hari ini di rekap", "Kartu Hari ker
 - Hari sakit/izin tetap ikut penyebut dan tidak menambah hadir. "Tidak hadir" tetap hanya hari yang sudah lewat (hari ini baru kalau sudah absen/izin), jadi tidak berubah.
 - Berlaku di semua tempat yang memakai `summarize()` (`lib/rekap.ts`): Rekap boss, detail rekap per karyawan (termasuk batang 3 bulan), Riwayat karyawan, dan kedua Excel. Kartu/kolom "Hari kerja" menampilkan jumlah hari kerja sebulan (penyebut) plus "N sudah berjalan". Grafik "Kehadiran Minggu Ini" tetap persen per hari (hadir / karyawan aktif hari itu), tidak berubah.
 
+### Kalender laporan progress (22 Des 2026)
+
+- Halaman Laporan Progress karyawan diberi kartu **Kalender Laporan** (PC: kolom kanan di atas "Laporan Sebelumnya"; HP: di bawah form). Tanggal sejak akun dibuat sampai hari ini bisa dipilih; tanggal nanti dan sebelum akun dibuat tidak bisa.
+- Memilih tanggal membuka `/karyawan/laporan?tanggal=YYYY-MM-DD`. Tanggal lewat tampil **hanya-baca** (isi 4 bagian, jam kirim/ubah, chip Terlambat) atau keterangan kenapa kosong (libur, bukan hari kerja, sakit, tidak mengirim laporan). Hari ini tetap memakai form isi/ubah dengan aturan batas jam yang sama. Tanggal di luar rentang atau tidak valid dikembalikan ke hari ini oleh server.
+- Warna tanggal: hijau = laporan terkirim, kuning = terlambat, merah muda = hari kerja tanpa laporan, biru = sakit, abu-abu = libur / bukan hari kerja, garis putus-putus = hari ini belum diisi. Panah bulan mengganti `?bulan=` tanpa mengubah tanggal terpilih.
+- Item "Laporan Sebelumnya" juga bisa diklik untuk membuka tanggalnya.
+
+### Pulang cepat (22 Des 2026)
+
+- Model `PulangCepat`: `userId`, `date` (WIB), `jam` (`HH:mm`), `alasan` (wajib, maks. 500), `status` (`MENUNGGU | DISETUJUI | DITOLAK`), `createdAt`, `diputuskanAt`. Unik per `[userId, date]`.
+- Karyawan mengajukan dari beranda (kartu "Perlu pulang lebih awal?"), **hanya setelah absen hari itu**, satu kali per hari, tidak bisa diubah atau dibatalkan. Jam pulang wajib setelah jam absen dan tidak sebelum jam sekarang (jam server). Setelah dikirim, kartu menampilkan status: Menunggu boss / Disetujui / Ditolak.
+- Boss memutuskan di dashboard (kartu "Pulang Cepat": semua permintaan hari ini + yang masih menunggu dari hari sebelumnya, tombol Setujui / Tolak dengan konfirmasi). Keputusan final, tidak bisa diganti (action `putuskanPulangCepat`).
+- **Hanya keterangan**: tidak mengubah hitungan hadir, telat, atau persentase (`summarize()` tidak membaca tabel ini). Disetujui atau ditolak, hari itu tetap hadir.
+- Tampil juga di baris "Absen Hari Ini" dashboard, absen harian detail karyawan, dan Excel per karyawan (kolom "Pulang cepat"). Ikut terhapus saat akun karyawan dihapus.
+
 ### Catatan terbuka
 
 - **Hitungan "Telat N menit"**: belum diputuskan. Sementara dihitung dari batas jam masuk + toleransi (masuk 08.27, batas 08.15 = "Telat 12 menit"). Logikanya hanya ada di satu fungsi, `lateMinutes()` di `lib/time.ts`. Status telat (`isLate`) tidak terpengaruh.
