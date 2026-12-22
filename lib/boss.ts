@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { isHadir, izinSelect, summarize, type Summary } from "@/lib/rekap";
 import { addDays, monthRange, todayWIB, weekdayOf } from "@/lib/time";
 import { workDaysBetween } from "@/lib/workday";
+import { pulangSelect } from "@/lib/pulang";
 
 // Data untuk halaman boss. Semua hitungan hadir / telat / tidak hadir / persen
 // lewat summarize() di lib/rekap.ts, fungsi yang SAMA dengan riwayat karyawan
@@ -178,4 +179,18 @@ export function perubahanUsernameTerbaru() {
     take: 20,
     select: { id: true, usernameLama: true, usernameBaru: true, createdAt: true, user: { select: { id: true, name: true } } },
   });
+}
+
+/**
+ * Permintaan pulang cepat untuk dashboard boss (22 Des 2026): semua permintaan hari ini,
+ * plus yang masih menunggu dari hari sebelumnya. Yang menunggu di atas.
+ */
+export async function pulangCepatDashboard(today: string) {
+  const list = await db.pulangCepat.findMany({
+    where: { OR: [{ date: today }, { status: "MENUNGGU" }], user: { isActive: true } },
+    orderBy: [{ date: "desc" }, { createdAt: "asc" }],
+    take: 30,
+    select: { ...pulangSelect, user: { select: { id: true, name: true } } },
+  });
+  return list.sort((a, b) => Number(b.status === "MENUNGGU") - Number(a.status === "MENUNGGU"));
 }

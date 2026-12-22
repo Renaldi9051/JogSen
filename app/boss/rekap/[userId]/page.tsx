@@ -18,6 +18,7 @@ import { cn } from "@/components/ui/cn";
 import { MonthSelect } from "@/components/MonthSelect";
 import { CheckIcon, ChevronRightIcon, ClockIcon, DownloadIcon, InfoIcon, WarningIcon, XIcon } from "@/components/icons";
 import { IzinNote } from "@/components/DayChip";
+import { PulangNote } from "@/components/PulangNote";
 import { LaporanIsi } from "@/components/LaporanIsi";
 import { ringkasLaporan } from "@/lib/laporan";
 import { BossDayChip, FlagNote, PctBar, fmtPersen } from "@/components/boss/parts";
@@ -49,14 +50,16 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
   tiga.filter((m) => m !== month).forEach((m, i) => persenBulan.set(m, lalu[i].summary.persen));
   persenBulan.set(month, s.persen);
 
-  const [reports, libur] = await Promise.all([
+  const [reports, libur, pulang] = await Promise.all([
     db.progressReport.findMany({
       where: { userId: user.id, date: { gte: first, lte: last } },
       orderBy: { date: "desc" },
       select: { id: true, date: true, pekerjaan: true, progress: true, kendala: true, rencana: true, isLate: true, createdAt: true },
     }),
     db.hariLibur.findMany({ where: { date: { gte: first, lte: last } }, select: { date: true, keterangan: true } }),
+    db.pulangCepat.findMany({ where: { userId: user.id, date: { gte: first, lte: last } }, select: { date: true, jam: true, alasan: true, status: true } }),
   ]);
+  const pulangBy = new Map(pulang.map((p) => [p.date, p]));
   const attBy = new Map(attendances.map((a) => [a.date, a]));
   const reportBy = new Map(reports.map((r) => [r.date, r]));
   const unduh = `/boss/rekap/${user.id}/unduh?bulan=${month}`;
@@ -223,6 +226,7 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
                     </div>
                     {a && <FlagNote flags={a.flags} reviewStatus={a.reviewStatus} />}
                     {r.izin && <IzinNote alasan={r.izin.alasan} />}
+                    {pulangBy.has(r.date) && <PulangNote p={pulangBy.get(r.date)!} />}
                     {a && r.kind === "dicek" && <ReviewButtons id={a.id} name={user.name} tanggal={fmtHariTanggal(r.date)} />}
                   </li>
                 );
@@ -254,6 +258,7 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
                             <BossDayChip row={r} setting={setting} />
                             {a && <FlagNote flags={a.flags} reviewStatus={a.reviewStatus} />}
                             {r.izin && <IzinNote alasan={r.izin.alasan} />}
+                            {pulangBy.has(r.date) && <PulangNote p={pulangBy.get(r.date)!} />}
                           </div>
                         </td>
                         <td className="max-w-56 truncate text-[13px]" title={rep ? ringkasLaporan(rep) : undefined}>

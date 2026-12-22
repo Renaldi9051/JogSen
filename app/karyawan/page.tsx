@@ -14,6 +14,7 @@ import { cn } from "@/components/ui/cn";
 import { dayLabel, dayTone } from "@/components/DayChip";
 import { AbsenPanel } from "@/components/karyawan/AbsenPanel";
 import { IzinForm } from "@/components/karyawan/IzinForm";
+import { PulangCepat } from "@/components/karyawan/PulangCepat";
 import { ReportIcon } from "@/components/icons";
 
 // Desain: Ui/KARYAWAN "Beranda karyawan" (PC) dan "Absen karyawan" (HP).
@@ -23,7 +24,7 @@ export default async function KaryawanBeranda() {
   const now = new Date();
   const today = todayWIB(now);
 
-  const [att, izin, report, libur, bulan] = await Promise.all([
+  const [att, izin, report, libur, bulan, pulang] = await Promise.all([
     db.attendance.findUnique({
       where: { userId_date: { userId: me.id, date: today } },
       select: attSelect,
@@ -38,6 +39,10 @@ export default async function KaryawanBeranda() {
     }),
     db.hariLibur.findUnique({ where: { date: today } }),
     ringkasanBulanKaryawan(me, today.slice(0, 7), setting.hariKerja, today),
+    db.pulangCepat.findUnique({
+      where: { userId_date: { userId: me.id, date: today } },
+      select: { jam: true, alasan: true, status: true },
+    }),
   ]);
 
   const workday = isWorkWeekday(today, setting.hariKerja) && !libur;
@@ -222,6 +227,7 @@ export default async function KaryawanBeranda() {
             </Link>
           </section>
           {laporanCard}
+          {att && <PulangCepat pulang={pulang} jamAbsen={fmtJam(att.checkInAt)} />}
           {state === "belum" && !izin && <IzinForm bolehTelat={sebelumJamMasuk(now, setting.jamMasuk)} jamMasuk={fmtHHMM(setting.jamMasuk)} />}
         </div>
       </div>

@@ -39,6 +39,7 @@ model User {
   reports             ProgressReport[]
   izin                Izin[]
   perubahanUsername   PerubahanUsername[]
+  pulangCepat         PulangCepat[]
 }
 
 model Attendance {
@@ -138,4 +139,28 @@ model PerubahanUsername {
 
   @@index([createdAt])
   @@index([userId])
+}
+
+enum StatusPulang {
+  MENUNGGU
+  DISETUJUI
+  DITOLAK
+}
+
+/// Permintaan pulang cepat (22 Des 2026). Diajukan karyawan yang sudah absen hari itu,
+/// diputuskan boss. Hanya keterangan: tidak mengubah hitungan hadir di rekap.
+model PulangCepat {
+  id           String       @id @default(cuid())
+  userId       String
+  user         User         @relation(fields: [userId], references: [id])
+  date         String // "YYYY-MM-DD" versi WIB
+  jam          String // "HH:mm" WIB, rencana jam pulang
+  alasan       String
+  status       StatusPulang @default(MENUNGGU)
+  createdAt    DateTime     @default(now()) @db.Timestamptz
+  diputuskanAt DateTime?    @db.Timestamptz
+
+  @@unique([userId, date]) // satu permintaan per hari
+  @@index([date])
+  @@index([status])
 }

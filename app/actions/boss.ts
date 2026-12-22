@@ -111,6 +111,7 @@ export async function hapusKaryawan(userId: string, namaDiketik: string): Promis
     db.progressReport.deleteMany({ where: { userId } }),
     db.izin.deleteMany({ where: { userId } }),
     db.perubahanUsername.deleteMany({ where: { userId } }),
+    db.pulangCepat.deleteMany({ where: { userId } }),
     db.user.delete({ where: { id: userId } }),
   ]);
   refresh();
@@ -220,4 +221,21 @@ export async function putuskanAbsen(attendanceId: string, keputusan: "SAH" | "DI
   if (!count) return { ok: false, msg: "Data absen tidak ditemukan" };
   refresh();
   return { ok: true, msg: keputusan === "SAH" ? "Absen ditandai sah" : "Absen ditolak, dihitung tidak hadir" };
+}
+
+/**
+ * Boss menyetujui / menolak permintaan pulang cepat (22 Des 2026). Hanya yang masih
+ * menunggu; keputusan tidak bisa diganti. Tidak mengubah hitungan hadir.
+ */
+export async function putuskanPulangCepat(id: string, keputusan: "DISETUJUI" | "DITOLAK"): Promise<ActionResult> {
+  await requireBoss();
+  if (keputusan !== "DISETUJUI" && keputusan !== "DITOLAK") return { ok: false, msg: "Keputusan tidak valid" };
+  const { count } = await db.pulangCepat.updateMany({
+    where: { id, status: "MENUNGGU" },
+    data: { status: keputusan, diputuskanAt: new Date() },
+  });
+  if (!count) return { ok: false, msg: "Permintaan tidak ditemukan atau sudah diputuskan" };
+  refresh();
+  revalidatePath("/karyawan", "layout");
+  return { ok: true, msg: keputusan === "DISETUJUI" ? "Pulang cepat disetujui" : "Pulang cepat ditolak" };
 }

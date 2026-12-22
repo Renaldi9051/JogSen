@@ -5,7 +5,7 @@ import { getSetting } from "@/lib/setting";
 import { addMinutesHHMM, todayWIB } from "@/lib/time";
 import { isWorkDay } from "@/lib/workday";
 import { dayKind, isTidakMasuk, izinSelect, type DayRow } from "@/lib/rekap";
-import { attBossSelect, kehadiranMingguIni, perubahanUsernameTerbaru } from "@/lib/boss";
+import { attBossSelect, kehadiranMingguIni, perubahanUsernameTerbaru, pulangCepatDashboard } from "@/lib/boss";
 import { fmtHariPendek, fmtHHMM, fmtJam, fmtJarak, fmtTanggalPanjang } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Logo } from "@/components/Logo";
@@ -19,6 +19,8 @@ import { IzinNote } from "@/components/DayChip";
 import { ringkasLaporan } from "@/lib/laporan";
 import { ReviewButtons } from "@/components/boss/ReviewButtons";
 import { PerubahanUsernameCard } from "@/components/boss/PerubahanUsernameCard";
+import { PulangCepatCard } from "@/components/boss/PulangCepatCard";
+import { PulangNote } from "@/components/PulangNote";
 
 // Desain: Ui/BOSS "Dashboard boss" (PC) dan "Beranda boss (HP)".
 export default async function BossDashboard() {
@@ -27,7 +29,7 @@ export default async function BossDashboard() {
   const now = new Date();
   const today = todayWIB(now);
 
-  const [karyawan, atts, izinHariIni, libur, workday, laporan, minggu, gantiUsername] = await Promise.all([
+  const [karyawan, atts, izinHariIni, libur, workday, laporan, minggu, gantiUsername, pulang] = await Promise.all([
     db.user.findMany({
       where: { role: "KARYAWAN", isActive: true },
       select: { id: true, name: true, jabatan: true, createdAt: true },
@@ -45,7 +47,9 @@ export default async function BossDashboard() {
     }),
     kehadiranMingguIni(setting.hariKerja, today),
     perubahanUsernameTerbaru(),
+    pulangCepatDashboard(today),
   ]);
+  const pulangBy = new Map(pulang.filter((p) => p.date === today).map((p) => [p.user.id, p]));
 
   const attBy = new Map(atts.map((a) => [a.userId, a]));
   const izinBy = new Map(izinHariIni.map((i) => [i.userId, i]));
@@ -57,7 +61,7 @@ export default async function BossDashboard() {
       const izin = found && (!att || found.jenis === "TELAT") ? found : undefined;
       const row: DayRow | null =
         att || isTidakMasuk(izin) || workday ? { date: today, att, izin, kind: dayKind(today, today, "boss", att, izin) } : null;
-      return { u, att, izin, row };
+      return { u, att, izin, row, pulang: pulangBy.get(u.id) };
     })
     // Perlu dicek di atas, lalu urut jam masuk, lalu sakit/izin, lalu izin telat yang belum tiba, lalu belum absen.
     .sort((a, b) => {
@@ -127,6 +131,7 @@ export default async function BossDashboard() {
             </div>
           ))}
         </div>
+        <PulangCepatCard list={pulang} today={today} />
         <PerubahanUsernameCard list={gantiUsername} />
       </div>
 
@@ -195,6 +200,7 @@ export default async function BossDashboard() {
                     </div>
                     {r.izin && <IzinNote alasan={r.izin.alasan} />}
                     {r.att && <FlagNote flags={r.att.flags} reviewStatus={r.att.reviewStatus} />}
+                    {r.pulang && <PulangNote p={r.pulang} />}
                     {r.att && r.row?.kind === "dicek" && <ReviewButtons id={r.att.id} name={r.u.name} tanggal="hari ini" />}
                   </li>
                 ))}
@@ -228,6 +234,7 @@ export default async function BossDashboard() {
                             {r.row ? <BossDayChip row={r.row} setting={setting} /> : <Chip tone="inactive">Libur</Chip>}
                             {r.att && <FlagNote flags={r.att.flags} reviewStatus={r.att.reviewStatus} />}
                             {r.izin && <IzinNote alasan={r.izin.alasan} />}
+                            {r.pulang && <PulangNote p={r.pulang} />}
                           </div>
                         </td>
                         {dicek > 0 && (
@@ -243,6 +250,13 @@ export default async function BossDashboard() {
         </Card>
 
         <div className="flex min-w-0 flex-col gap-4 lg:flex-[1_1_300px]">
+          {/* ===== Permintaan pulang cepat (PC) ===== */}
+          {pulang.length > 0 && (
+            <div className="hidden lg:block">
+              <PulangCepatCard list={pulang} today={today} />
+            </div>
+          )}
+
           {/* ===== Perubahan username karyawan, 7 hari (PC) ===== */}
           {gantiUsername.length > 0 && (
             <div className="hidden lg:block">
