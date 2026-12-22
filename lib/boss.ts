@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { isHadir, izinSelect, summarize, type Summary } from "@/lib/rekap";
-import { addDays, hitungInfoHariKerja, monthRange, todayWIB, weekdayOf } from "@/lib/time";
+import { izinSelect, summarize, type Summary } from "@/lib/rekap";
+import { hitungInfoHariKerja, monthRange, todayWIB } from "@/lib/time";
 import { fmtNama } from "@/lib/format";
 import { workDaysBetween } from "@/lib/workday";
 import { pulangSelect } from "@/lib/pulang";
@@ -52,13 +52,12 @@ export function tanggalNonaktif(u: KaryawanRow) {
 /**
  * Ringkasan per karyawan untuk rentang tanggal `from`..`to` (mis. satu bulan).
  * Karyawan yang ikut: dibuat sebelum/selama rentang, dan aktif atau
- * dinonaktifkan setelah rentang dimulai. `aktifSaja`: hanya akun aktif
- * (akun nonaktif tidak ikut hitungan gabungan, keputusan 17 Des 2026).
+ * dinonaktifkan setelah rentang dimulai.
  */
-export async function rekapRange(from: string, to: string, hariKerja: number[], today = todayWIB(), aktifSaja = false) {
+export async function rekapRange(from: string, to: string, hariKerja: number[], today = todayWIB()) {
   const end = to < today ? to : today;
   const users = await db.user.findMany({
-    where: { role: "KARYAWAN", ...(aktifSaja ? { isActive: true } : {}) },
+    where: { role: "KARYAWAN" },
     select: karyawanSelect,
     orderBy: { name: "asc" },
   });
@@ -115,41 +114,6 @@ export async function rekapBulan(month: string, hariKerja: number[], today = tod
 }
 
 /** Senin minggu ini (WIB). */
-export function mondayOf(date: string) {
-  return addDays(date, 1 - weekdayOf(date));
-}
-
-export type BarHari = { date: string; state: "persen" | "berjalan" | "libur" | "nanti" | "kosong"; persen?: number };
-
-/**
- * Grafik "Kehadiran Minggu Ini": satu batang per hari kerja dalam seminggu
- * (Setting.hariKerja). Hari yang sudah lewat: persen dari baris summarize()
- * semua karyawan aktif (akun nonaktif tidak dihitung). Hari ini: "berjalan" tanpa persen (keputusan 11 Des 2026).
- */
-export async function kehadiranMingguIni(hariKerja: number[], today = todayWIB()) {
-  const senin = mondayOf(today);
-  const minggu = addDays(senin, 6);
-  const { rows, workDays } = await rekapRange(senin, minggu, hariKerja, today, true);
-  const kerja = new Set(workDays);
-  const hari = [...Array(7).keys()].map((i) => addDays(senin, i)).filter((d) => hariKerja.includes(weekdayOf(d)));
-
-  return hari.map((date): BarHari => {
-    if (date > today) return { date, state: "nanti" };
-    if (!kerja.has(date)) return { date, state: "libur" };
-    if (date === today) return { date, state: "berjalan" };
-    let total = 0;
-    let hadir = 0;
-    for (const r of rows) {
-      const row = r.summary.rows.find((x) => x.date === date);
-      if (!row || row.kind === "belumAbsen") continue;
-      total++;
-      if (isHadir(row.kind)) hadir++;
-    }
-    // Hari kerja tanpa karyawan yang dihitung (mis. akun baru dibuat): bukan libur, hanya belum ada data.
-    return total ? { date, state: "persen", persen: Math.round((hadir / total) * 100) } : { date, state: "kosong" };
-  });
-}
-
 /** Ringkasan satu karyawan untuk satu bulan (detail karyawan). */
 export async function rekapKaryawanBulan(u: KaryawanRow, month: string, hariKerja: number[], today = todayWIB()) {
   const { first, last } = monthRange(month);

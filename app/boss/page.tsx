@@ -5,8 +5,8 @@ import { getSetting } from "@/lib/setting";
 import { addMinutesHHMM, todayWIB } from "@/lib/time";
 import { isWorkDay } from "@/lib/workday";
 import { dayKind, isTidakMasuk, izinSelect, type DayRow } from "@/lib/rekap";
-import { attBossSelect, kehadiranMingguIni, perubahanUsernameTerbaru, pulangCepatDashboard } from "@/lib/boss";
-import { fmtHariPendek, fmtHHMM, fmtJam, fmtJarak, fmtNama, fmtTanggalPanjang } from "@/lib/format";
+import { attBossSelect, perubahanUsernameTerbaru, pulangCepatDashboard } from "@/lib/boss";
+import { fmtHHMM, fmtJam, fmtJarak, fmtNama, fmtTanggalPanjang } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Logo } from "@/components/Logo";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
@@ -29,7 +29,7 @@ export default async function BossDashboard() {
   const now = new Date();
   const today = todayWIB(now);
 
-  const [karyawan, atts, izinHariIni, libur, workday, laporan, minggu, gantiUsername, pulang] = await Promise.all([
+  const [karyawan, atts, izinHariIni, libur, workday, laporan, gantiUsername, pulang] = await Promise.all([
     db.user
       .findMany({
         where: { role: "KARYAWAN", isActive: true },
@@ -49,7 +49,6 @@ export default async function BossDashboard() {
         select: { id: true, pekerjaan: true, createdAt: true, user: { select: { name: true } } },
       })
       .then((list) => list.map((l) => ({ ...l, user: { name: fmtNama(l.user.name) } }))),
-    kehadiranMingguIni(setting.hariKerja, today),
     perubahanUsernameTerbaru(),
     pulangCepatDashboard(today),
   ]);
@@ -270,36 +269,6 @@ export default async function BossDashboard() {
               <PerubahanUsernameCard list={gantiUsername} />
             </div>
           )}
-
-          {/* ===== Kehadiran minggu ini (PC) ===== */}
-          <div className="hidden lg:block">
-            <Card>
-              <CardHeader title="Kehadiran Minggu Ini" />
-              {/* Layar pendek (mis. laptop dengan skala 125%): grafik dipendekkan supaya dashboard kosong tidak perlu di-scroll. */}
-              <div className="flex h-44 items-end gap-2.5 [@media(max-height:820px)]:h-32">
-                {minggu.map((b) => (
-                  <div key={b.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                    <span className="text-xs font-semibold">
-                      {b.state === "persen" ? `${b.persen}%` : b.state === "berjalan" ? "Berjalan" : b.state === "libur" ? "Libur" : b.state === "kosong" ? "-" : ""}
-                    </span>
-                    <div
-                      className={cn(
-                        "w-full rounded-t-[10px] rounded-b-[4px]",
-                        b.state === "persen" && ((b.persen ?? 0) >= 85 ? "bg-bar-good" : "bg-bar-warn"),
-                        b.state === "berjalan" && "border-2 border-dashed border-line bg-thead",
-                        (b.state === "libur" || b.state === "nanti" || b.state === "kosong") && "bg-divider",
-                      )}
-                      style={{ height: b.state === "persen" ? `${Math.max(b.persen ?? 0, 4)}%` : b.state === "berjalan" ? "70%" : "10%" }}
-                    />
-                    <span className={cn("text-xs text-muted", b.date === today && "font-semibold text-ink")}>{fmtHariPendek(b.date)}</span>
-                  </div>
-                ))}
-              </div>
-              {minggu.some((b) => b.state === "berjalan") && (
-                <p className="text-xs leading-relaxed text-muted">Hari ini masih berjalan; persennya muncul besok. Angka hadir hari ini ada di kartu atas.</p>
-              )}
-            </Card>
-          </div>
 
           {/* ===== Laporan terbaru (PC) ===== */}
           <div className="hidden lg:block">
