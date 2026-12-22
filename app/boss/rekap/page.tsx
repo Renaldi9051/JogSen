@@ -39,8 +39,8 @@ export default async function RekapPage({ searchParams }: PageProps<"/boss/rekap
 
   const hariKerja = (
     <>
-      <strong className="text-ink">{r.hariKerjaSampaiHariIni}</strong>
-      {r.hariKerjaSampaiHariIni !== r.hariKerjaBulan ? ` dari ${r.hariKerjaBulan} hari kerja (sampai hari ini)` : " hari kerja"}
+      <strong className="text-ink">{r.hariKerjaBulan}</strong> hari kerja
+      {r.hariKerjaSampaiHariIni !== r.hariKerjaBulan && ` · ${r.hariKerjaSampaiHariIni} sudah berjalan`}
     </>
   );
 
@@ -101,10 +101,11 @@ export default async function RekapPage({ searchParams }: PageProps<"/boss/rekap
               <TabelRekap rows={rows} detail={detail} />
               <p className="flex gap-2 text-xs text-muted">
                 <InfoIcon size={16} className="shrink-0" />
-                Kehadiran = (hadir + telat + izin telat + perlu dicek) dibagi hari kerja. Izin telat = datang telat setelah mengajukan
+                Kehadiran = (hadir + telat + izin telat + perlu dicek) dibagi semua hari kerja bulan itu (di luar hari libur). Izin telat = datang telat setelah mengajukan
                 izin telat sebelum jam masuk, tidak dihitung telat. Absen &quot;Perlu dicek&quot; tetap dihitung hadir sampai boss
                 memutuskan; absen yang ditolak dihitung tidak hadir. Sakit dan izin tidak dicatat tidak hadir, tetapi tetap dihitung hari
-                kerja (tidak menambah kehadiran). Hari ini baru dihitung kalau karyawan sudah absen atau izin.
+                kerja (tidak menambah kehadiran). Karena pembaginya sebulan penuh, persen naik seiring bulan berjalan dan ikut
+                berubah kalau boss menambah atau menghapus hari libur.
               </p>
             </Card>
           </div>

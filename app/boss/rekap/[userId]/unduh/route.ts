@@ -55,11 +55,11 @@ export async function GET(req: Request, ctx: RouteContext<"/boss/rekap/[userId]/
     ["Username", `@${user.username}`, "Telat", s.telat],
     ["Jabatan", user.jabatan ?? "-", "Izin telat", s.izinTelat],
     ["Status akun", user.isActive ? "Aktif" : "Nonaktif", "Perlu dicek", s.dicek],
-    ["Hari kerja dihitung", s.hariKerja, "Tidak hadir", s.tidakHadir],
-    ["Kehadiran", s.persen === null ? "-" : { v: s.persen / 100, s: "pct" }, "Sakit", s.sakit],
-    ["", null, "Izin", s.izin],
+    ["Hari kerja bulan ini", s.hariKerjaBulan, "Tidak hadir", s.tidakHadir],
+    ["Sudah berjalan", s.hariKerja, "Sakit", s.sakit],
+    ["Kehadiran", s.persen === null ? "-" : { v: s.persen / 100, s: "pct" }, "Izin", s.izin],
   ];
-  // Label kiri kosong (baris terakhir) dibiarkan polos, bukan kotak abu-abu.
+  // Label kiri kosong dibiarkan polos, bukan kotak abu-abu.
   const infoRows: Row[] = info.map(([l1, v1, l2, v2]) => [l1 ? { v: l1, s: "label" } : null, v1, null, { v: l2, s: "label" }, v2]);
   // Nilai kolom kiri digabung B:C supaya nama/username panjang muat (baris 4 dst., 1-based).
   const infoMerges = info.flatMap(([l1], i) => (l1 ? [`B${4 + i}:C${4 + i}`] : []));

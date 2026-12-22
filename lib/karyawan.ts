@@ -23,10 +23,11 @@ export async function ringkasanBulanKaryawan(
   const { first, last } = monthRange(month);
   const to = last < today ? last : today;
   const range = { userId: user.id, date: { gte: first, lte: last } };
-  const [attendances, izin, workDays] = await Promise.all([
+  const [attendances, izin, workDays, workDaysBulan] = await Promise.all([
     db.attendance.findMany({ where: range, select: attSelect }),
     db.izin.findMany({ where: range, select: izinSelect }),
     workDaysBetween(first, to, hariKerja),
+    workDaysBetween(first, last, hariKerja),
   ]);
-  return summarize({ attendances, izin, workDays, fromDate: todayWIB(user.createdAt), today, view: "karyawan" });
+  return summarize({ attendances, izin, workDays, workDaysBulan, fromDate: todayWIB(user.createdAt), today, view: "karyawan" });
 }

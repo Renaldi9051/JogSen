@@ -124,9 +124,12 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
           <Card row className="items-center justify-between">
             <div>
               <div className="text-base font-semibold">Hari Kerja</div>
-              <div className="text-xs text-muted">{fmtBulan(month)}</div>
+              <div className="text-xs text-muted">
+                {fmtBulan(month)}
+                {s.hariKerja !== s.hariKerjaBulan && ` · ${s.hariKerja} sudah berjalan`}
+              </div>
             </div>
-            <div className="text-[26px] font-bold">{s.hariKerja} Hari</div>
+            <div className="text-[26px] font-bold">{s.hariKerjaBulan} Hari</div>
           </Card>
           <Card>
             <div className="flex items-start justify-between gap-3">

@@ -38,11 +38,13 @@ type KaryawanRow = { id: string; createdAt: Date; isActive: boolean; deactivated
  * (supaya karyawan yang sudah resign tidak terus tercatat "tidak hadir").
  */
 export function endFor(u: KaryawanRow, today: string) {
-  if (!u.isActive && u.deactivatedAt) {
-    const d = todayWIB(u.deactivatedAt);
-    return d < today ? d : today;
-  }
-  return today;
+  const d = tanggalNonaktif(u);
+  return d && d < today ? d : today;
+}
+
+/** Tanggal akun dinonaktifkan (WIB), atau undefined kalau masih aktif. Batas akhir pembagi persen. */
+export function tanggalNonaktif(u: KaryawanRow) {
+  return !u.isActive && u.deactivatedAt ? todayWIB(u.deactivatedAt) : undefined;
 }
 
 /**
@@ -63,10 +65,11 @@ export async function rekapRange(from: string, to: string, hariKerja: number[], 
     return u.isActive || (u.deactivatedAt ? todayWIB(u.deactivatedAt) >= from : false);
   });
   const where = { date: { gte: from, lte: to }, userId: { in: ikut.map((u) => u.id) } };
-  const [attendances, izin, workDays] = await Promise.all([
+  const [attendances, izin, workDays, workDaysBulan] = await Promise.all([
     db.attendance.findMany({ where, select: attBossSelect }),
     db.izin.findMany({ where, select: { ...izinSelect, userId: true } }),
     workDaysBetween(from, end, hariKerja),
+    workDaysBetween(from, to, hariKerja),
   ]);
   const byUser = Map.groupBy(attendances, (a) => a.userId);
   const izinByUser = Map.groupBy(izin, (i) => i.userId);
@@ -76,12 +79,14 @@ export async function rekapRange(from: string, to: string, hariKerja: number[], 
       attendances: byUser.get(u.id) ?? [],
       izin: izinByUser.get(u.id) ?? [],
       workDays,
+      workDaysBulan,
+      sampai: tanggalNonaktif(u),
       fromDate: todayWIB(u.createdAt),
       today: endFor(u, today),
       view: "boss",
     }),
   }));
-  return { rows, workDays };
+  return { rows, workDays, workDaysBulan };
 }
 
 export type RekapRow = { user: Awaited<ReturnType<typeof rekapRange>>["rows"][number]["user"]; summary: Summary };
@@ -93,10 +98,7 @@ export type RekapRow = { user: Awaited<ReturnType<typeof rekapRange>>["rows"][nu
  */
 export async function rekapBulan(month: string, hariKerja: number[], today = todayWIB()) {
   const { first, last } = monthRange(month);
-  const [{ rows: semua, workDays }, workDaysBulan] = await Promise.all([
-    rekapRange(first, last, hariKerja, today),
-    workDaysBetween(first, last, hariKerja),
-  ]);
+  const { rows: semua, workDays, workDaysBulan } = await rekapRange(first, last, hariKerja, today);
   return {
     rows: semua.filter((r) => r.user.isActive),
     nonaktif: semua.filter((r) => !r.user.isActive),
@@ -146,12 +148,22 @@ export async function rekapKaryawanBulan(u: KaryawanRow, month: string, hariKerj
   const { first, last } = monthRange(month);
   const end = last < today ? last : today;
   const range = { userId: u.id, date: { gte: first, lte: last } };
-  const [attendances, izin, workDays] = await Promise.all([
+  const [attendances, izin, workDays, workDaysBulan] = await Promise.all([
     db.attendance.findMany({ where: range, select: attBossSelect }),
     db.izin.findMany({ where: range, select: izinSelect }),
     workDaysBetween(first, end, hariKerja),
+    workDaysBetween(first, last, hariKerja),
   ]);
-  const summary = summarize({ attendances, izin, workDays, fromDate: todayWIB(u.createdAt), today: endFor(u, today), view: "boss" });
+  const summary = summarize({
+    attendances,
+    izin,
+    workDays,
+    workDaysBulan,
+    sampai: tanggalNonaktif(u),
+    fromDate: todayWIB(u.createdAt),
+    today: endFor(u, today),
+    view: "boss",
+  });
   return { summary, attendances };
 }
 

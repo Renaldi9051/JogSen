@@ -71,17 +71,25 @@ export type Summary = {
   tidakHadir: number;
   sakit: number;
   izin: number;
-  /** Hari kerja yang sudah dihitung (lewat, atau hari ini kalau sudah absen / izin). */
+  /** Hari kerja yang sudah berjalan (lewat, atau hari ini kalau sudah absen / izin). */
   hariKerja: number;
   /**
-   * (tepat + telat + izinTelat + dicek) / hariKerja, dibulatkan. Hari sakit/izin ikut di penyebut,
-   * jadi persen = kehadiran nyata. Null kalau belum ada hari kerja.
+   * Semua hari kerja di rentang (mis. sebulan penuh, termasuk yang belum lewat), dikurangi
+   * hari libur, sejak akun dibuat dan sampai tanggal nonaktif. Pembagi persen (22 Des 2026).
+   */
+  hariKerjaBulan: number;
+  /**
+   * (tepat + telat + izinTelat + dicek) / hariKerjaBulan, dibulatkan. Pembaginya semua hari kerja
+   * di bulan itu, jadi persen naik seiring bulan berjalan dan ikut berubah kalau boss menambah/menghapus
+   * hari libur. Hari sakit/izin ikut di penyebut. Null kalau tidak ada hari kerja.
    */
   persen: number | null;
 };
 
 /**
- * @param workDays hari kerja (sudah dikurangi HariLibur) dalam rentang yang dilihat
+ * @param workDays hari kerja (sudah dikurangi HariLibur) dalam rentang yang dilihat, sampai hari ini
+ * @param workDaysBulan semua hari kerja (sudah dikurangi HariLibur) di rentang penuh, termasuk yang belum lewat
+ * @param sampai tanggal terakhir yang ikut pembagi (tanggal akun dinonaktifkan); kosong = sampai akhir rentang
  * @param fromDate tanggal mulai dihitung (mis. tanggal akun dibuat); sebelum ini tidak ada "tidak hadir"
  * @param today tanggal hari ini (WIB); tanggal setelahnya diabaikan
  */
@@ -89,6 +97,8 @@ export function summarize({
   attendances,
   izin = [],
   workDays,
+  workDaysBulan,
+  sampai,
   fromDate,
   today,
   view,
@@ -96,6 +106,8 @@ export function summarize({
   attendances: Att[];
   izin?: IzinRow[];
   workDays: string[];
+  workDaysBulan: string[];
+  sampai?: string;
   fromDate: string;
   today: string;
   view: View;
@@ -105,7 +117,8 @@ export function summarize({
   const workSet = new Set(workDays.filter((d) => d >= fromDate && d <= today));
   const dates = [...new Set([...workSet, ...byDate.keys(), ...izinBy.keys()])].sort().reverse();
 
-  const s: Summary = { rows: [], tepat: 0, telat: 0, izinTelat: 0, dicek: 0, tidakHadir: 0, sakit: 0, izin: 0, hariKerja: 0, persen: null };
+  const hariKerjaBulan = workDaysBulan.filter((d) => d >= fromDate && (!sampai || d <= sampai)).length;
+  const s: Summary = { rows: [], tepat: 0, telat: 0, izinTelat: 0, dicek: 0, tidakHadir: 0, sakit: 0, izin: 0, hariKerja: 0, hariKerjaBulan, persen: null };
   let hadirHariKerja = 0;
 
   for (const date of dates) {
@@ -122,6 +135,6 @@ export function summarize({
       if (isHadir(kind)) hadirHariKerja++;
     }
   }
-  s.persen = s.hariKerja ? Math.round((hadirHariKerja / s.hariKerja) * 100) : null;
+  s.persen = hariKerjaBulan ? Math.round((hadirHariKerja / hariKerjaBulan) * 100) : null;
   return s;
 }
