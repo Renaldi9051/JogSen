@@ -21,3 +21,17 @@ export async function workDaysBetween(from: string, to: string, hariKerja?: numb
   const liburSet = new Set(libur.map((l) => l.date));
   return datesBetween(from, to).filter((d) => isWorkWeekday(d, days) && !liburSet.has(d));
 }
+
+/**
+ * Jumlah hari kerja (Setting.hariKerja, dikurangi HariLibur) di tiap rentang `mulai`..`selesai`,
+ * urutan sama dengan `list`. Dipakai untuk total hari kerja satu pengajuan cuti (22 Des 2026).
+ * Hari libur diambil untuk seluruh rentang, termasuk yang sudah lewat.
+ */
+export async function hariKerjaRentang(list: { mulai: string; selesai: string }[], hariKerja: number[]) {
+  if (list.length === 0) return [];
+  const from = list.reduce((a, c) => (c.mulai < a ? c.mulai : a), list[0].mulai);
+  const to = list.reduce((a, c) => (c.selesai > a ? c.selesai : a), list[0].selesai);
+  const libur = await db.hariLibur.findMany({ where: { date: { gte: from, lte: to } }, select: { date: true } });
+  const liburSet = new Set(libur.map((l) => l.date));
+  return list.map((c) => datesBetween(c.mulai, c.selesai).filter((d) => isWorkWeekday(d, hariKerja) && !liburSet.has(d)).length);
+}

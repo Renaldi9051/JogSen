@@ -115,7 +115,7 @@ export default async function RekapPage({ searchParams }: PageProps<"/boss/rekap
                 Kehadiran = (hadir + telat + izin telat + perlu dicek) dibagi semua hari kerja bulan itu (di luar hari libur dan cuti). Izin telat = datang telat setelah mengajukan
                 izin telat sebelum jam masuk, tidak dihitung telat. Absen &quot;Perlu dicek&quot; tetap dihitung hadir sampai boss
                 memutuskan; absen yang ditolak dihitung tidak hadir. Sakit dan izin tidak dicatat tidak hadir, tetapi tetap dihitung hari
-                kerja (tidak menambah kehadiran). Cuti yang disetujui boss tidak dihitung hari kerja, jadi tidak mengurangi persen. Karena pembaginya sebulan penuh, persen naik seiring bulan berjalan dan ikut
+                kerja (tidak menambah kehadiran). Cuti yang disetujui boss tidak dihitung hari kerja, jadi tidak mengurangi persen. Kolom Cuti = total hari kerja tiap pengajuan cuti yang menyentuh bulan ini, dihitung penuh dari tanggal mulai sampai selesai (bisa lewat ke bulan lain). Karena pembaginya sebulan penuh, persen naik seiring bulan berjalan dan ikut
                 berubah kalau boss menambah atau menghapus hari libur.
               </p>
             </Card>
@@ -151,7 +151,7 @@ export default async function RekapPage({ searchParams }: PageProps<"/boss/rekap
 
 const nonaktifSejak = (u: RekapRow["user"]) => (u.deactivatedAt ? fmtTanggalBulanTahun(u.deactivatedAt) : "-");
 
-function KartuHP({ row: { user: u, summary: s }, href }: { row: RekapRow; href: string }) {
+function KartuHP({ row: { user: u, summary: s, cutiPengajuan }, href }: { row: RekapRow; href: string }) {
   return (
     <li>
       <Link href={href} className="flex flex-col gap-2.5 rounded-2xl bg-card p-4">
@@ -170,7 +170,7 @@ function KartuHP({ row: { user: u, summary: s }, href }: { row: RekapRow; href: 
           {` · ${s.tidakHadir} tidak hadir`}
           {s.sakit > 0 && ` · ${s.sakit} sakit`}
           {s.izin > 0 && ` · ${s.izin} izin`}
-          {s.cuti > 0 && ` · ${s.cuti} cuti`}
+          {cutiPengajuan > 0 && ` · ${cutiPengajuan} cuti`}
         </div>
       </Link>
     </li>
@@ -191,13 +191,13 @@ function TabelRekap({ rows, detail, nonaktif }: { rows: RekapRow[]; detail: (id:
           <th>Tidak hadir</th>
           <th>Sakit</th>
           <th>Izin</th>
-          <th>Cuti</th>
+          <th title="Total hari kerja pengajuan cuti yang disetujui, dihitung penuh dari tanggal mulai sampai selesai">Cuti</th>
           <th className="w-[22%]">Kehadiran</th>
           <th>Aksi</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map(({ user: u, summary: s }) => (
+        {rows.map(({ user: u, summary: s, cutiPengajuan }) => (
           <tr key={u.id}>
             <td className={nonaktif ? "font-semibold text-muted" : "font-semibold"}>{u.name}</td>
             {nonaktif && <td className="text-[13px] whitespace-nowrap">{nonaktifSejak(u)}</td>}
@@ -208,7 +208,7 @@ function TabelRekap({ rows, detail, nonaktif }: { rows: RekapRow[]; detail: (id:
             <td className="tabular-nums">{s.tidakHadir}</td>
             <td className="tabular-nums">{s.sakit}</td>
             <td className="tabular-nums">{s.izin}</td>
-            <td className="tabular-nums">{s.cuti}</td>
+            <td className="tabular-nums">{cutiPengajuan}</td>
             <td>
               <div className="flex items-center gap-2.5">
                 <PctBar persen={s.persen} className="flex-1" />

@@ -8,7 +8,8 @@ import { karyawanSelect, rekapKaryawanBulan, tanggalNonaktif } from "@/lib/boss"
 import { isTidakMasuk } from "@/lib/rekap";
 import { addMonths, monthOptions, pickMonth, pickMonthIn } from "@/lib/month";
 import { fmtBulan, fmtHariTanggal, fmtJam, fmtJarak, fmtNama, fmtRentang, fmtTanggalPanjang } from "@/lib/format";
-import { hitungInfoHariKerja, monthRange, monthsBetween, todayWIB } from "@/lib/time";
+import { addDays, hitungInfoHariKerja, isWorkWeekday, monthRange, monthsBetween, todayWIB } from "@/lib/time";
+import { hariKerjaRentang } from "@/lib/workday";
 import { STATUS_PENGAJUAN } from "@/lib/pulang";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -92,6 +93,17 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
           ]);
           return { rows: rk.summary.rows, cutiSet: rk.cuti, cutiHari: rk.summary.cuti, libur: lb, cutiList: cl };
         })();
+  // Dua hitungan cuti (22 Des 2026): bagian di bulan kalender (dasar persen) dan total tiap
+  // pengajuan dari mulai sampai selesai (sama dengan kolom Cuti di Rekap). Hanya di halaman ini.
+  const kalRange = monthRange(kal);
+  const kalLibur = new Set(kalData.libur.map((l) => l.date));
+  const totalPengajuan = await hariKerjaRentang(kalData.cutiList, setting.hariKerja);
+  const cutiItems = kalData.cutiList.map((c, i) => ({
+    ...c,
+    total: totalPengajuan[i],
+    diBulan: hariKerjaDi(c, kalRange.first, kalRange.last, setting.hariKerja, kalLibur),
+  }));
+  const totalDisetujui = cutiItems.filter((c) => c.status === "DISETUJUI").reduce((n, c) => n + c.total, 0);
 
   const infoBulan = hitungInfoHariKerja(month, setting.hariKerja, libur.map((l) => l.date));
   const hadir = s.tepat + s.telat + s.izinTelat + s.dicek;
@@ -236,13 +248,19 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
         {/* Cuti karyawan ini di bulan kalender (22 Des 2026): jumlah hari kerja + periodenya. */}
         {kalData.cutiList.length > 0 && (
           <div className="flex flex-col gap-2 rounded-control bg-cuti-bg/60 px-4 py-3">
-            <div className="text-sm font-semibold text-cuti-fg">
-              {kalData.cutiHari > 0 ? `Cuti ${kalData.cutiHari} hari kerja di ${fmtBulan(kal)}` : `Pengajuan cuti di ${fmtBulan(kal)}`}
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <span className="text-sm font-semibold text-cuti-fg">
+                {kalData.cutiHari > 0 ? `Cuti ${kalData.cutiHari} hari kerja di ${fmtBulan(kal)}` : `Pengajuan cuti di ${fmtBulan(kal)}`}
+              </span>
+              {totalDisetujui > 0 && <span className="text-[13px] text-body">Total pengajuan: {totalDisetujui} hari kerja</span>}
             </div>
             <ul className="flex flex-col gap-1.5">
-              {kalData.cutiList.map((c) => (
+              {cutiItems.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
                   <span className="font-semibold tabular-nums">{fmtRentang(c.mulai, c.selesai)}</span>
+                  <span className="text-muted tabular-nums">
+                    {c.total} hari kerja{c.diBulan !== c.total && ` (${c.diBulan} di ${fmtBulan(kal).split(" ")[0]})`}
+                  </span>
                   <Chip tone={STATUS_PENGAJUAN[c.status].tone}>{STATUS_PENGAJUAN[c.status].label}</Chip>
                   <span className="min-w-0 break-words text-body">{c.alasan}</span>
                 </li>
@@ -383,4 +401,13 @@ function Tile({ icon, iconClass, n, label, className }: { icon: ReactNode; iconC
       </div>
     </div>
   );
+}
+
+/** Hari kerja satu pengajuan cuti yang jatuh di `from`..`to` (bulan kalender), dikurangi hari libur. */
+function hariKerjaDi(c: { mulai: string; selesai: string }, from: string, to: string, hariKerja: number[], libur: Set<string>) {
+  const a = c.mulai > from ? c.mulai : from;
+  const b = c.selesai < to ? c.selesai : to;
+  let n = 0;
+  for (let d = a; d <= b; d = addDays(d, 1)) if (isWorkWeekday(d, hariKerja) && !libur.has(d)) n++;
+  return n;
 }

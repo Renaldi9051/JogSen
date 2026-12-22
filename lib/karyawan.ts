@@ -1,8 +1,8 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { izinSelect, summarize } from "@/lib/rekap";
-import { monthRange, todayWIB, weekdayOf } from "@/lib/time";
-import { workDaysBetween } from "@/lib/workday";
+import { monthRange, todayWIB } from "@/lib/time";
+import { hariKerjaRentang, workDaysBetween } from "@/lib/workday";
 import { tanggalCuti } from "@/lib/cuti";
 
 /** Field absen yang boleh dilihat karyawan (TANPA flags). reviewStatus hanya dipakai server untuk status DITOLAK. */
@@ -51,18 +51,12 @@ export async function ringkasanBulanKaryawan(
  * atau ditolak dan belum lewat. Jumlah hari kerja dihitung ulang (Setting + HariLibur).
  */
 export async function cutiKaryawan(userId: string, today: string, hariKerja: number[]) {
-  const [list, libur] = await Promise.all([
-    db.cuti.findMany({
-      where: { userId, selesai: { gte: today } },
-      orderBy: { mulai: "asc" },
-      take: 20,
-      select: { id: true, mulai: true, selesai: true, alasan: true, status: true },
-    }),
-    db.hariLibur.findMany({ where: { date: { gte: today } }, select: { date: true } }),
-  ]);
-  const liburSet = new Set(libur.map((l) => l.date));
-  return list.map((c) => ({
-    ...c,
-    hariKerja: [...tanggalCuti([c], c.mulai, c.selesai)].filter((d) => hariKerja.includes(weekdayOf(d)) && !liburSet.has(d)).length,
-  }));
+  const list = await db.cuti.findMany({
+    where: { userId, selesai: { gte: today } },
+    orderBy: { mulai: "asc" },
+    take: 20,
+    select: { id: true, mulai: true, selesai: true, alasan: true, status: true },
+  });
+  const total = await hariKerjaRentang(list, hariKerja);
+  return list.map((c, i) => ({ ...c, hariKerja: total[i] }));
 }

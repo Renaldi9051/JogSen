@@ -1,9 +1,9 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { izinSelect, summarize, type Summary } from "@/lib/rekap";
-import { hitungInfoHariKerja, monthRange, todayWIB, weekdayOf } from "@/lib/time";
+import { hitungInfoHariKerja, monthRange, todayWIB } from "@/lib/time";
 import { fmtNama } from "@/lib/format";
-import { workDaysBetween } from "@/lib/workday";
+import { hariKerjaRentang, workDaysBetween } from "@/lib/workday";
 import { pulangSelect } from "@/lib/pulang";
 import { cutiSelect, tanggalCuti } from "@/lib/cuti";
 
@@ -77,6 +77,11 @@ export async function rekapRange(from: string, to: string, hariKerja: number[], 
   const byUser = Map.groupBy(attendances, (a) => a.userId);
   const izinByUser = Map.groupBy(izin, (i) => i.userId);
   const cutiByUser = Map.groupBy(cuti, (c) => c.userId);
+  // Kolom Cuti di Rekap: total hari kerja tiap pengajuan yang menyentuh rentang, penuh dari mulai
+  // sampai selesai (22 Des 2026). Persen tetap memakai hari cuti di rentang saja (summarize()).
+  const totalCuti = await hariKerjaRentang(cuti, hariKerja);
+  const cutiPengajuan = new Map<string, number>();
+  cuti.forEach((c, i) => cutiPengajuan.set(c.userId, (cutiPengajuan.get(c.userId) ?? 0) + totalCuti[i]));
   const rows = ikut.map((u) => ({
     user: { ...u, name: fmtNama(u.name) },
     summary: summarize({
@@ -90,11 +95,13 @@ export async function rekapRange(from: string, to: string, hariKerja: number[], 
       today: endFor(u, today),
       view: "boss",
     }),
+    /** Total hari kerja pengajuan cuti (disetujui) yang menyentuh rentang, dihitung penuh. */
+    cutiPengajuan: cutiPengajuan.get(u.id) ?? 0,
   }));
   return { rows, workDays, workDaysBulan };
 }
 
-export type RekapRow = { user: Awaited<ReturnType<typeof rekapRange>>["rows"][number]["user"]; summary: Summary };
+export type RekapRow = Awaited<ReturnType<typeof rekapRange>>["rows"][number] & { summary: Summary };
 
 /**
  * Rekap satu bulan, per karyawan (tanpa angka gabungan; keputusan 17 Des 2026).
@@ -194,13 +201,11 @@ export async function cutiDashboard(today: string, hariKerja: number[]) {
     take: 40,
     select: { ...cutiSelect, user: { select: { id: true, name: true } } },
   });
-  const libur = new Set(
-    (await db.hariLibur.findMany({ where: { date: { gte: today } }, select: { date: true } })).map((l) => l.date),
-  );
-  const items = list.map((c) => ({
+  const total = await hariKerjaRentang(list, hariKerja);
+  const items = list.map((c, i) => ({
     ...c,
     user: { ...c.user, name: fmtNama(c.user.name) },
-    hariKerja: [...tanggalCuti([c], c.mulai, c.selesai)].filter((d) => hariKerja.includes(weekdayOf(d)) && !libur.has(d)).length,
+    hariKerja: total[i],
   }));
   return {
     menunggu: items.filter((c) => c.status === "MENUNGGU"),
