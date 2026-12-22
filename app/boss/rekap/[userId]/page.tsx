@@ -7,7 +7,7 @@ import { getSetting } from "@/lib/setting";
 import { karyawanSelect, rekapKaryawanBulan } from "@/lib/boss";
 import { isTidakMasuk } from "@/lib/rekap";
 import { monthOptions, pickMonth } from "@/lib/month";
-import { fmtBulan, fmtHariTanggal, fmtJam, fmtJarak } from "@/lib/format";
+import { fmtBulan, fmtHariTanggal, fmtJam, fmtJarak, fmtNama } from "@/lib/format";
 import { hitungInfoHariKerja, monthRange, monthsBetween, todayWIB } from "@/lib/time";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -31,8 +31,9 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
   const me = await requirePage("BOSS");
   const { userId } = await params;
   const sp = await searchParams;
-  const user = await db.user.findFirst({ where: { id: userId, role: "KARYAWAN" }, select: karyawanSelect });
-  if (!user) notFound();
+  const rawUser = await db.user.findFirst({ where: { id: userId, role: "KARYAWAN" }, select: karyawanSelect });
+  if (!rawUser) notFound();
+  const user = { ...rawUser, name: fmtNama(rawUser.name) };
 
   const setting = await getSetting();
   const today = todayWIB();

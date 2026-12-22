@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { isHadir, izinSelect, summarize, type Summary } from "@/lib/rekap";
 import { addDays, hitungInfoHariKerja, monthRange, todayWIB, weekdayOf } from "@/lib/time";
+import { fmtNama } from "@/lib/format";
 import { workDaysBetween } from "@/lib/workday";
 import { pulangSelect } from "@/lib/pulang";
 
@@ -75,7 +76,7 @@ export async function rekapRange(from: string, to: string, hariKerja: number[], 
   const byUser = Map.groupBy(attendances, (a) => a.userId);
   const izinByUser = Map.groupBy(izin, (i) => i.userId);
   const rows = ikut.map((u) => ({
-    user: u,
+    user: { ...u, name: fmtNama(u.name) },
     summary: summarize({
       attendances: byUser.get(u.id) ?? [],
       izin: izinByUser.get(u.id) ?? [],
@@ -177,13 +178,14 @@ export async function rekapKaryawanBulan(u: KaryawanRow, month: string, hariKerj
 export const HARI_INFO_USERNAME = 7;
 
 /** Perubahan username karyawan dalam 7 hari terakhir, terbaru dulu. */
-export function perubahanUsernameTerbaru() {
-  return db.perubahanUsername.findMany({
+export async function perubahanUsernameTerbaru() {
+  const list = await db.perubahanUsername.findMany({
     where: { createdAt: { gte: new Date(Date.now() - HARI_INFO_USERNAME * 86_400_000) } },
     orderBy: { createdAt: "desc" },
     take: 20,
     select: { id: true, usernameLama: true, usernameBaru: true, createdAt: true, user: { select: { id: true, name: true } } },
   });
+  return list.map((p) => ({ ...p, user: { ...p.user, name: fmtNama(p.user.name) } }));
 }
 
 /**
@@ -197,5 +199,7 @@ export async function pulangCepatDashboard(today: string) {
     take: 30,
     select: { ...pulangSelect, user: { select: { id: true, name: true } } },
   });
-  return list.sort((a, b) => Number(b.status === "MENUNGGU") - Number(a.status === "MENUNGGU"));
+  return list
+    .map((p) => ({ ...p, user: { ...p.user, name: fmtNama(p.user.name) } }))
+    .sort((a, b) => Number(b.status === "MENUNGGU") - Number(a.status === "MENUNGGU"));
 }

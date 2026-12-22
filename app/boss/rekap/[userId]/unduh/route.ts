@@ -5,7 +5,7 @@ import { monthRange, todayWIB } from "@/lib/time";
 import { karyawanSelect, rekapKaryawanBulan } from "@/lib/boss";
 import { pickMonth } from "@/lib/month";
 import { colName, xlsxResponse, type Cell, type Row, type StyleKey } from "@/lib/xlsx";
-import { fmtBulan, fmtHariTanggal, fmtHHMM, fmtJam, fmtTanggalPanjang } from "@/lib/format";
+import { fmtBulan, fmtHariTanggal, fmtHHMM, fmtJam, fmtNama, fmtTanggalPanjang } from "@/lib/format";
 import { bossLabel } from "@/components/boss/parts";
 import type { DayRow } from "@/lib/rekap";
 import { BAGIAN, poin } from "@/lib/laporan";
@@ -34,8 +34,9 @@ export async function GET(req: Request, ctx: RouteContext<"/boss/rekap/[userId]/
   if (!me || me.role !== "BOSS" || me.mustChangePassword) return new Response("Tidak diizinkan", { status: 403 });
 
   const { userId } = await ctx.params;
-  const user = await db.user.findFirst({ where: { id: userId, role: "KARYAWAN" }, select: karyawanSelect });
-  if (!user) return new Response("Karyawan tidak ditemukan", { status: 404 });
+  const rawUser = await db.user.findFirst({ where: { id: userId, role: "KARYAWAN" }, select: karyawanSelect });
+  if (!rawUser) return new Response("Karyawan tidak ditemukan", { status: 404 });
+  const user = { ...rawUser, name: fmtNama(rawUser.name) };
 
   const setting = await getSetting();
   const now = new Date();

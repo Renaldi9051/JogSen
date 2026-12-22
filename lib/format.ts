@@ -61,6 +61,14 @@ export const fmtBulan = (month: string) => {
 /** Jarak meter dibulatkan: 41.6 -> "42 m" */
 export const fmtJarak = (m: number) => `${Math.round(m)} m`;
 
+/** Kapitalisasi awal tiap kata nama: "muhammad radea rizki azis" -> "Muhammad Radea Rizki Azis". */
+export function fmtNama(name: string) {
+  return name
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/(^|[\s(.-])(\p{Ll})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+}
+
 const NAMA_HARI_PENDEK = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
 /** Ringkasan jadwal hari kerja: [1..5] -> "Sen–Jum", [1,3,5] -> "Sen, Rab, Jum". */

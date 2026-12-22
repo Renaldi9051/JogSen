@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { isValidHHMM } from "@/lib/time";
+import { fmtNama } from "@/lib/format";
 import { parseUsername } from "@/lib/username";
 
 // Semua aksi boss. Setiap aksi memeriksa role di server (ACUAN bagian 11).
@@ -36,7 +37,7 @@ export type BuatKaryawanState = { ok?: boolean; error?: string; name?: string; t
 
 export async function buatKaryawan(_prev: BuatKaryawanState, formData: FormData): Promise<BuatKaryawanState> {
   await requireBoss();
-  const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
+  const name = fmtNama(String(formData.get("name") ?? ""));
   const parsed = parseUsername(String(formData.get("username") ?? ""));
   const jabatan = String(formData.get("jabatan") ?? "").trim() || null;
 
@@ -79,7 +80,8 @@ export async function setAktif(userId: string, aktif: boolean): Promise<ActionRe
     data: { isActive: aktif, deactivatedAt: aktif ? null : new Date() },
   });
   refresh();
-  return { ok: true, msg: aktif ? `${u.name} diaktifkan lagi` : `${u.name} dinonaktifkan` };
+  const nama = fmtNama(u.name);
+  return { ok: true, msg: aktif ? `${nama} diaktifkan lagi` : `${nama} dinonaktifkan` };
 }
 
 /**
@@ -97,14 +99,17 @@ export async function ubahJabatan(userId: string, jabatanBaru: string): Promise<
   await db.user.update({ where: { id: userId }, data: { jabatan } });
   refresh();
   revalidatePath("/karyawan", "layout");
-  return { ok: true, msg: jabatan ? `Jabatan ${u.name}: ${jabatan}` : `Jabatan ${u.name} dikosongkan` };
+  const nama = fmtNama(u.name);
+  return { ok: true, msg: jabatan ? `Jabatan ${nama}: ${jabatan}` : `Jabatan ${nama} dikosongkan` };
 }
 
 export async function hapusKaryawan(userId: string, namaDiketik: string): Promise<ActionResult> {
   await requireBoss();
   const u = await karyawan(userId);
   if (!u) return { ok: false, msg: "Karyawan tidak ditemukan" };
-  if (String(namaDiketik ?? "").trim() !== u.name.trim()) return { ok: false, msg: "Nama yang diketik tidak sama" };
+  const diketik = String(namaDiketik ?? "").trim();
+  const nama = fmtNama(u.name);
+  if (diketik !== u.name.trim() && diketik !== nama) return { ok: false, msg: "Nama yang diketik tidak sama" };
   await db.$transaction([
     db.attendance.updateMany({ where: { reviewedById: userId }, data: { reviewedById: null } }),
     db.attendance.deleteMany({ where: { userId } }),
@@ -115,7 +120,7 @@ export async function hapusKaryawan(userId: string, namaDiketik: string): Promis
     db.user.delete({ where: { id: userId } }),
   ]);
   refresh();
-  return { ok: true, msg: `Akun ${u.name} dihapus` };
+  return { ok: true, msg: `Akun ${nama} dihapus` };
 }
 
 // ---------------------------------------------------------------- Pengaturan
@@ -160,7 +165,7 @@ export async function simpanAturanLaporan(_prev: FormResult, formData: FormData)
 /** Boss mengganti nama dan username login miliknya sendiri (tanpa konfirmasi password, keputusan 18 Des 2026). */
 export async function simpanAkunBoss(_prev: FormResult, formData: FormData): Promise<FormResult> {
   const me = await requireBoss();
-  const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
+  const name = fmtNama(String(formData.get("name") ?? ""));
   const parsed = parseUsername(String(formData.get("username") ?? ""));
   if (!name) return { error: "Nama wajib diisi" };
   if (name.length > 100) return { error: "Nama maksimal 100 karakter" };

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getIronSession } from "iron-session";
 import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
+import { fmtNama } from "@/lib/format";
 import { homeFor, sessionOptions, type SessionData } from "@/lib/session";
 
 async function ironSession() {
@@ -33,7 +34,7 @@ export const getSession = cache(async function getSession() {
 
   const user = await db.user.findUnique({ where: { id: session.userId }, select: userSelect });
   if (!user || !user.isActive) return null;
-  return user;
+  return { ...user, name: fmtNama(user.name) };
 });
 
 export type SessionUser = NonNullable<Awaited<ReturnType<typeof getSession>>>;

@@ -2,7 +2,7 @@ import { requirePage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/setting";
 import { addDays, todayWIB } from "@/lib/time";
-import { fmtHariTanggal, fmtJam, fmtTanggalPendek, fmtHHMM } from "@/lib/format";
+import { fmtHariTanggal, fmtJam, fmtNama, fmtTanggalPendek, fmtHHMM } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
@@ -25,23 +25,31 @@ export default async function LaporanBoss({ searchParams }: PageProps<"/boss/lap
   const isToday = tanggal === today;
 
   const [users, reports, atts, izin] = await Promise.all([
-    db.user.findMany({ where: { role: "KARYAWAN" }, orderBy: { name: "asc" }, select: { id: true, name: true, isActive: true } }),
-    db.progressReport.findMany({
-      where: { date: tanggal, ...(userFilter ? { userId: userFilter } : {}) },
-      orderBy: { createdAt: "desc" },
-      select: { id: true, pekerjaan: true, progress: true, kendala: true, rencana: true, isLate: true, createdAt: true, user: { select: { name: true, jabatan: true } } },
-    }),
-    db.attendance.findMany({
-      // reviewStatus null = absen normal. `{ not: "DITOLAK" }` saja akan membuang null (SQL `<>`).
-      where: { date: tanggal, OR: [{ reviewStatus: null }, { reviewStatus: { not: "DITOLAK" } }], ...(userFilter ? { userId: userFilter } : {}) },
-      select: { userId: true, user: { select: { name: true } } },
-    }),
+    db.user
+      .findMany({ where: { role: "KARYAWAN" }, orderBy: { name: "asc" }, select: { id: true, name: true, isActive: true } })
+      .then((list) => list.map((u) => ({ ...u, name: fmtNama(u.name) }))),
+    db.progressReport
+      .findMany({
+        where: { date: tanggal, ...(userFilter ? { userId: userFilter } : {}) },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, pekerjaan: true, progress: true, kendala: true, rencana: true, isLate: true, createdAt: true, user: { select: { name: true, jabatan: true } } },
+      })
+      .then((list) => list.map((r) => ({ ...r, user: { ...r.user, name: fmtNama(r.user.name) } }))),
+    db.attendance
+      .findMany({
+        // reviewStatus null = absen normal. `{ not: "DITOLAK" }` saja akan membuang null (SQL `<>`).
+        where: { date: tanggal, OR: [{ reviewStatus: null }, { reviewStatus: { not: "DITOLAK" } }], ...(userFilter ? { userId: userFilter } : {}) },
+        select: { userId: true, user: { select: { name: true } } },
+      })
+      .then((list) => list.map((a) => ({ ...a, user: { name: fmtNama(a.user.name) } }))),
     // Hanya sakit/izin: yang izin telat tetap wajib laporan (masuk "Belum mengisi" kalau belum).
-    db.izin.findMany({
-      where: { date: tanggal, jenis: { not: "TELAT" }, ...(userFilter ? { userId: userFilter } : {}) },
-      orderBy: { createdAt: "asc" },
-      select: { id: true, userId: true, jenis: true, alasan: true, createdAt: true, user: { select: { name: true } } },
-    }),
+    db.izin
+      .findMany({
+        where: { date: tanggal, jenis: { not: "TELAT" }, ...(userFilter ? { userId: userFilter } : {}) },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, userId: true, jenis: true, alasan: true, createdAt: true, user: { select: { name: true } } },
+      })
+      .then((list) => list.map((i) => ({ ...i, user: { name: fmtNama(i.user.name) } }))),
   ]);
 
   // "Belum mengisi": yang wajib lapor (hadir, atau izin tidak masuk) tapi belum mengirim laporan.

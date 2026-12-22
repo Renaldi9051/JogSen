@@ -6,7 +6,7 @@ import { addMinutesHHMM, todayWIB } from "@/lib/time";
 import { isWorkDay } from "@/lib/workday";
 import { dayKind, isTidakMasuk, izinSelect, type DayRow } from "@/lib/rekap";
 import { attBossSelect, kehadiranMingguIni, perubahanUsernameTerbaru, pulangCepatDashboard } from "@/lib/boss";
-import { fmtHariPendek, fmtHHMM, fmtJam, fmtJarak, fmtTanggalPanjang } from "@/lib/format";
+import { fmtHariPendek, fmtHHMM, fmtJam, fmtJarak, fmtNama, fmtTanggalPanjang } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Logo } from "@/components/Logo";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
@@ -30,21 +30,25 @@ export default async function BossDashboard() {
   const today = todayWIB(now);
 
   const [karyawan, atts, izinHariIni, libur, workday, laporan, minggu, gantiUsername, pulang] = await Promise.all([
-    db.user.findMany({
-      where: { role: "KARYAWAN", isActive: true },
-      select: { id: true, name: true, jabatan: true, createdAt: true },
-      orderBy: { name: "asc" },
-    }),
+    db.user
+      .findMany({
+        where: { role: "KARYAWAN", isActive: true },
+        select: { id: true, name: true, jabatan: true, createdAt: true },
+        orderBy: { name: "asc" },
+      })
+      .then((list) => list.map((u) => ({ ...u, name: fmtNama(u.name) }))),
     db.attendance.findMany({ where: { date: today }, select: attBossSelect }),
     db.izin.findMany({ where: { date: today }, select: { ...izinSelect, userId: true } }),
     db.hariLibur.findUnique({ where: { date: today } }),
     isWorkDay(today, setting.hariKerja),
-    db.progressReport.findMany({
-      where: { date: today },
-      orderBy: { createdAt: "desc" },
-      take: 3,
-      select: { id: true, pekerjaan: true, createdAt: true, user: { select: { name: true } } },
-    }),
+    db.progressReport
+      .findMany({
+        where: { date: today },
+        orderBy: { createdAt: "desc" },
+        take: 3,
+        select: { id: true, pekerjaan: true, createdAt: true, user: { select: { name: true } } },
+      })
+      .then((list) => list.map((l) => ({ ...l, user: { name: fmtNama(l.user.name) } }))),
     kehadiranMingguIni(setting.hariKerja, today),
     perubahanUsernameTerbaru(),
     pulangCepatDashboard(today),

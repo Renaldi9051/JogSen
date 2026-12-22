@@ -1,6 +1,7 @@
 import { requirePage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { perubahanUsernameTerbaru } from "@/lib/boss";
+import { fmtNama } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
@@ -17,11 +18,13 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
 
-  const all = await db.user.findMany({
-    where: { role: "KARYAWAN" },
-    orderBy: [{ isActive: "desc" }, { name: "asc" }],
-    select: { id: true, name: true, username: true, jabatan: true, isActive: true, lastLoginAt: true },
-  });
+  const all = (
+    await db.user.findMany({
+      where: { role: "KARYAWAN" },
+      orderBy: [{ isActive: "desc" }, { name: "asc" }],
+      select: { id: true, name: true, username: true, jabatan: true, isActive: true, lastLoginAt: true },
+    })
+  ).map((u) => ({ ...u, name: fmtNama(u.name) }));
   // Username lama dalam 7 hari terakhir (perubahan terbaru per karyawan).
   const dulu = new Map<string, string>();
   for (const p of await perubahanUsernameTerbaru()) if (!dulu.has(p.user.id)) dulu.set(p.user.id, p.usernameLama);
