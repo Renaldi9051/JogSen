@@ -22,9 +22,10 @@ const sel = (text: string | undefined) => {
 
 /** Warna sel status, sama dengan chip di aplikasi. */
 function statusStyle(r: DayRow): StyleKey {
+  if (r.kind === "libur") return "inactive";
   if (r.att?.reviewStatus === "DITOLAK") return "absent";
   if (r.kind === "belumAbsen" && r.izin?.jenis === "TELAT") return "izinTelat";
-  return ({ tepat: "ok", telat: "late", izinTelat: "izinTelat", dicek: "check", tidakHadir: "absent", sakit: "izin", izin: "izin", belumAbsen: "inactive" } as const)[r.kind];
+  return ({ tepat: "ok", telat: "late", izinTelat: "izinTelat", dicek: "check", tidakHadir: "absent", sakit: "izin", izin: "izin", belumAbsen: "inactive", libur: "inactive" } as const)[r.kind];
 }
 
 /** Unduh rekap harian satu karyawan untuk satu bulan (Excel .xlsx), termasuk alasan "Perlu dicek". */

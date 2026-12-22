@@ -51,7 +51,8 @@ export default async function KaryawanBeranda() {
   const izinTelat = izin?.jenis === "TELAT" ? izin : null;
   const state = att ? "sudah" : tidakMasuk ? "izin" : workday ? "belum" : "libur";
   const izinJenis = izin?.jenis === "SAKIT" ? "Sakit" : "Izin";
-  const row = att ? { date: today, att, kind: kindOf(att, "karyawan", izin ?? undefined) } : null;
+  // Hari ini dijadikan libur setelah absen: tampil Libur, tidak dihitung.
+  const row = att ? { date: today, att, kind: workday ? kindOf(att, "karyawan", izin ?? undefined) : ("libur" as const) } : null;
   const statusText = row
     ? dayLabel(row, setting)
     : tidakMasuk
@@ -62,8 +63,8 @@ export default async function KaryawanBeranda() {
           : "Belum absen"
         : "Libur";
   const statusColor = row
-    ? { ok: "text-ok-fg", late: "text-late-fg", izinTelat: "text-izintelat-fg", absent: "text-absent-fg" }[
-        dayTone(row) as "ok" | "late" | "izinTelat" | "absent"
+    ? { ok: "text-ok-fg", late: "text-late-fg", izinTelat: "text-izintelat-fg", absent: "text-absent-fg", inactive: "text-muted" }[
+        dayTone(row) as "ok" | "late" | "izinTelat" | "absent" | "inactive"
       ]
     : tidakMasuk
       ? "text-izin-fg"

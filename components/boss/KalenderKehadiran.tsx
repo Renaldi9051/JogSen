@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { datesBetween, monthRange, weekdayOf } from "@/lib/time";
-import { fmtBulan, fmtHariTanggal } from "@/lib/format";
+import { fmtBulan, fmtHariTanggal, fmtJam } from "@/lib/format";
 import { cn } from "@/components/ui/cn";
 import { ChevronRightIcon } from "@/components/icons";
 import type { DayRow } from "@/lib/rekap";
@@ -70,14 +70,15 @@ export function KalenderKehadiran({
     let kind: CellKind;
     let label: string;
     let note = "";
-    if (row) {
-      kind = row.att?.reviewStatus === "DITOLAK" ? "ditolak" : row.kind;
+    if (libur.has(date)) {
+      // Libur menang atas absen/izin (libur bisa ditambah boss setelah karyawan absen); tidak dihitung.
+      kind = "libur";
+      label = libur.get(date) || "Libur";
+      note = [row?.att && `ada absen ${fmtJam(row.att.checkInAt)}, tidak dihitung`, row?.izin?.alasan].filter(Boolean).join(" · ");
+    } else if (row) {
+      kind = row.kind !== "libur" && row.att?.reviewStatus === "DITOLAK" ? "ditolak" : row.kind;
       label = bossLabel(row, setting, true);
       if (row.izin) note = row.izin.alasan;
-    } else if (libur.has(date)) {
-      kind = "libur";
-      label = "Libur";
-      note = libur.get(date) ?? "";
     } else if (!hariKerja.includes(weekdayOf(date))) {
       kind = "bukanKerja";
       label = "";
@@ -85,7 +86,7 @@ export function KalenderKehadiran({
       kind = "kosong";
       label = "";
     }
-    const title = [fmtHariTanggal(date), label, note].filter(Boolean).join(" · ");
+    const title = [fmtHariTanggal(date), kind === "libur" && label !== "Libur" ? `Libur: ${label}` : label, note].filter(Boolean).join(" · ");
     return { date, kind, label, title };
   });
 

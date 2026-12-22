@@ -56,7 +56,7 @@ export default async function LaporanPage({ searchParams }: PageProps<"/karyawan
     }),
     db.progressReport.findMany({ where: { userId: me.id, date: { gte: first, lte: last } }, select: { date: true, isLate: true } }),
     db.izin.findMany({ where: { userId: me.id, jenis: "SAKIT", date: { gte: first, lte: last } }, select: { date: true } }),
-    db.hariLibur.findMany({ where: { date: { gte: first, lte: last } }, select: { date: true } }),
+    db.hariLibur.findMany({ where: { date: { gte: first, lte: last } }, select: { date: true, keterangan: true } }),
   ]);
 
   const bulanAda = monthsBetween(firstMonth, today.slice(0, 7)); // terbaru dulu
@@ -69,7 +69,7 @@ export default async function LaporanPage({ searchParams }: PageProps<"/karyawan
       fromDate={fromDate}
       reports={new Map(bulanReports.map((r) => [r.date, r]))}
       sakit={new Set(bulanSakit.map((i) => i.date))}
-      libur={new Set(bulanLibur.map((l) => l.date))}
+      libur={new Map(bulanLibur.map((l) => [l.date, l.keterangan]))}
       hariKerja={setting.hariKerja}
       prev={bulanAda[iBulan + 1]}
       next={iBulan > 0 ? bulanAda[iBulan - 1] : undefined}

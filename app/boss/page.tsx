@@ -60,7 +60,9 @@ export default async function BossDashboard() {
       // Izin telat tetap ikut walau sudah absen (alasannya ditampilkan).
       const izin = found && (!att || found.jenis === "TELAT") ? found : undefined;
       const row: DayRow | null =
-        att || isTidakMasuk(izin) || workday ? { date: today, att, izin, kind: dayKind(today, today, "boss", att, izin) } : null;
+        att || isTidakMasuk(izin) || workday
+          ? { date: today, att, izin, kind: workday ? dayKind(today, today, "boss", att, izin) : "libur" }
+          : null;
       return { u, att, izin, row, pulang: pulangBy.get(u.id) };
     })
     // Perlu dicek di atas, lalu urut jam masuk, lalu sakit/izin, lalu izin telat yang belum tiba, lalu belum absen.
@@ -71,11 +73,12 @@ export default async function BossDashboard() {
     });
 
   const total = karyawan.length;
-  const hadir = rows.filter((r) => r.att && r.att.reviewStatus !== "DITOLAK").length;
+  // Hari ini dijadikan libur setelah ada yang absen: tidak dihitung (kind "libur").
+  const hadir = rows.filter((r) => r.att && r.row?.kind !== "libur" && r.att.reviewStatus !== "DITOLAK").length;
   const telat = rows.filter((r) => r.row?.kind === "telat").length;
   const dicek = rows.filter((r) => r.row?.kind === "dicek").length;
-  const izin = rows.filter((r) => isTidakMasuk(r.izin)).length;
-  const izinTelat = rows.filter((r) => r.izin?.jenis === "TELAT").length;
+  const izin = workday ? rows.filter((r) => isTidakMasuk(r.izin)).length : 0;
+  const izinTelat = workday ? rows.filter((r) => r.izin?.jenis === "TELAT").length : 0;
   const belum = workday ? rows.filter((r) => !r.att && !isTidakMasuk(r.izin)).length : 0;
   const batasTelat = fmtHHMM(addMinutesHHMM(setting.jamMasuk, setting.toleransiMenit));
   const pct = total ? Math.round((hadir / total) * 100) : 0;

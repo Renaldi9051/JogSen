@@ -8,7 +8,7 @@ type JamKerja = { jamMasuk: string; toleransiMenit: number };
 
 /** Label status sisi boss: absen DITOLAK tampil "Ditolak" (dihitung tidak hadir). */
 export function bossLabel(row: DayRow, s: JamKerja, short = false) {
-  if (row.att?.reviewStatus === "DITOLAK") return "Ditolak";
+  if (row.kind !== "libur" && row.att?.reviewStatus === "DITOLAK") return "Ditolak";
   return dayLabel(row, s, short);
 }
 

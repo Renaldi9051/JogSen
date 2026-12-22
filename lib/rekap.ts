@@ -18,8 +18,10 @@ export const izinSelect = { date: true, jenis: true, alasan: true } as const;
  * - sakit / izin: izin yang diajukan karyawan (langsung berlaku). Tetap dihitung
  *   hari kerja, bukan hadir dan bukan "tidak hadir"
  * - belumAbsen: hari ini, belum absen dan belum sakit/izin
+ * - libur: ada absen/izin di tanggal yang (sekarang) bukan hari kerja, mis. boss menambah
+ *   hari libur setelah karyawan absen. Tidak dihitung apa pun (22 Des 2026).
  */
-export type DayKind = "tepat" | "telat" | "izinTelat" | "dicek" | "tidakHadir" | "sakit" | "izin" | "belumAbsen";
+export type DayKind = "tepat" | "telat" | "izinTelat" | "dicek" | "tidakHadir" | "sakit" | "izin" | "belumAbsen" | "libur";
 
 /** Hari yang menambah persentase kehadiran. */
 export const isHadir = (kind: DayKind) => kind === "tepat" || kind === "telat" || kind === "izinTelat" || kind === "dicek";
@@ -127,9 +129,10 @@ export function summarize({
     // Sakit/izin + absen di hari yang sama ditolak server; kalau tetap ada, absen yang dipakai.
     // Izin telat selalu ikut (alasannya ditampilkan di samping absen).
     const iz = found && (!att || found.jenis === "TELAT") ? found : undefined;
-    const kind = dayKind(date, today, view, att, iz);
+    // Tanggal di luar hari kerja (libur ditambah setelah absen, atau hari kerja diubah): tampil Libur, tidak dihitung.
+    const kind = workSet.has(date) ? dayKind(date, today, view, att, iz) : "libur";
     s.rows.push({ date, att, izin: iz, kind });
-    if (kind !== "belumAbsen") s[kind]++;
+    if (kind !== "belumAbsen" && kind !== "libur") s[kind]++;
     if (workSet.has(date) && kind !== "belumAbsen") {
       s.hariKerja++;
       if (isHadir(kind)) hadirHariKerja++;

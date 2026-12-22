@@ -54,7 +54,7 @@ export function KalenderLaporan({
   fromDate: string;
   reports: Map<string, { isLate: boolean }>;
   sakit: Set<string>;
-  libur: Set<string>;
+  libur: Map<string, string>;
   hariKerja: number[];
   prev?: string;
   next?: string;
@@ -131,7 +131,8 @@ export function KalenderLaporan({
               </span>
             );
           }
-          const title = [fmtHariTanggal(c.date), c.date === today ? "Hari ini" : "", LABEL[c.kind]].filter(Boolean).join(" · ");
+          const ket = libur.get(c.date);
+          const title = [fmtHariTanggal(c.date), c.date === today ? "Hari ini" : "", LABEL[c.kind], ket && `Libur: ${ket}`].filter(Boolean).join(" · ");
           return (
             <Link
               key={c.date}
