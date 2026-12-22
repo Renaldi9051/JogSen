@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 import { requirePage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/setting";
-import { karyawanSelect, rekapKaryawanBulan } from "@/lib/boss";
+import { karyawanSelect, rekapKaryawanBulan, tanggalNonaktif } from "@/lib/boss";
 import { isTidakMasuk } from "@/lib/rekap";
-import { monthOptions, pickMonth } from "@/lib/month";
-import { fmtBulan, fmtHariTanggal, fmtJam, fmtJarak, fmtNama, fmtRentang } from "@/lib/format";
+import { addMonths, monthOptions, pickMonth, pickMonthIn } from "@/lib/month";
+import { fmtBulan, fmtHariTanggal, fmtJam, fmtJarak, fmtNama, fmtRentang, fmtTanggalPanjang } from "@/lib/format";
 import { hitungInfoHariKerja, monthRange, monthsBetween, todayWIB } from "@/lib/time";
 import { STATUS_PENGAJUAN } from "@/lib/pulang";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
@@ -24,7 +24,8 @@ import { LaporanIsi } from "@/components/LaporanIsi";
 import { ringkasLaporan } from "@/lib/laporan";
 import { BossDayChip, FlagNote, PctBar, fmtPersen } from "@/components/boss/parts";
 import { ReviewButtons } from "@/components/boss/ReviewButtons";
-import { KalenderKehadiran, KalenderNav } from "@/components/boss/KalenderKehadiran";
+import { KalenderKehadiran } from "@/components/boss/KalenderKehadiran";
+import { KalenderNav } from "@/components/boss/KalenderNav";
 
 // Desain: Ui/BOSS "Rekap absensi karyawan". Bagian bawah (keputusan 11 Des 2026):
 // daftar absen harian karyawan ini (dengan alasan flags + Sah/Tolak) dan laporannya.
@@ -70,8 +71,27 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
   const attBy = new Map(attendances.map((a) => [a.date, a]));
   const reportBy = new Map(reports.map((r) => [r.date, r]));
   const unduh = `/boss/rekap/${user.id}/unduh?bulan=${month}`;
-  const bulanAda = monthsBetween(firstMonth, today.slice(0, 7)); // terbaru dulu
-  const iBulan = bulanAda.indexOf(month);
+
+  // Kalender punya bulan sendiri (`?kal=`, 22 Des 2026): sejak akun dibuat sampai 12 bulan ke
+  // depan, terpisah dari `?bulan=` halaman. Bulan lain diambil terpisah (data sama dari summarize()).
+  const kalMax = addMonths(today.slice(0, 7), 12);
+  const kal = pickMonthIn(sp.kal, firstMonth, kalMax, month);
+  const kalData =
+    kal === month
+      ? { rows: s.rows, cutiSet: cuti, cutiHari: s.cuti, libur, cutiList: cutiBulan }
+      : await (async () => {
+          const r = monthRange(kal);
+          const [rk, lb, cl] = await Promise.all([
+            rekapKaryawanBulan(user, kal, setting.hariKerja, today),
+            db.hariLibur.findMany({ where: { date: { gte: r.first, lte: r.last } }, select: { date: true, keterangan: true } }),
+            db.cuti.findMany({
+              where: { userId: user.id, status: { in: ["MENUNGGU", "DISETUJUI"] }, mulai: { lte: r.last }, selesai: { gte: r.first } },
+              orderBy: { mulai: "asc" },
+              select: { id: true, mulai: true, selesai: true, alasan: true, status: true },
+            }),
+          ]);
+          return { rows: rk.summary.rows, cutiSet: rk.cuti, cutiHari: rk.summary.cuti, libur: lb, cutiList: cl };
+        })();
 
   const infoBulan = hitungInfoHariKerja(month, setting.hariKerja, libur.map((l) => l.date));
   const hadir = s.tepat + s.telat + s.izinTelat + s.dicek;
@@ -201,16 +221,26 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
       {/* ===== Kalender kehadiran (permintaan 16 Des 2026) ===== */}
       <Card id="kalender" className="scroll-mt-4">
         <CardHeader title="Kalender Kehadiran">
-          <KalenderNav basePath={`/boss/rekap/${user.id}`} month={month} prev={bulanAda[iBulan + 1]} next={iBulan > 0 ? bulanAda[iBulan - 1] : undefined} />
+          <KalenderNav basePath={`/boss/rekap/${user.id}`} bulan={month} kal={kal} min={firstMonth} max={kalMax} />
         </CardHeader>
-        {/* Cuti karyawan ini di bulan ini (22 Des 2026): jumlah hari kerja + periodenya. */}
-        {cutiBulan.length > 0 && (
+        <p className="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+          Akun dibuat {fmtTanggalPanjang(user.createdAt)} pukul {fmtJam(user.createdAt)} WIB
+          {!user.isActive && user.deactivatedAt && ` · dinonaktifkan ${fmtTanggalPanjang(user.deactivatedAt)}`}
+          {kal !== month && (
+            <Link href={`/boss/rekap/${user.id}?bulan=${month}`} scroll={false} className="font-semibold text-primary-text hover:text-primary-text-hover">
+              Kembali ke {fmtBulan(month)}
+            </Link>
+          )}
+        </p>
+        {/* Cuti karyawan ini di bulan kalender (22 Des 2026): jumlah hari kerja + periodenya. */}
+        {kalData.cutiList.length > 0 && (
           <div className="flex flex-col gap-2 rounded-control bg-cuti-bg/60 px-4 py-3">
             <div className="text-sm font-semibold text-cuti-fg">
-              {s.cuti > 0 ? `Cuti ${s.cuti} hari kerja di ${fmtBulan(month)}` : `Pengajuan cuti di ${fmtBulan(month)}`}
+              {kalData.cutiHari > 0 ? `Cuti ${kalData.cutiHari} hari kerja di ${fmtBulan(kal)}` : `Pengajuan cuti di ${fmtBulan(kal)}`}
             </div>
             <ul className="flex flex-col gap-1.5">
-              {cutiBulan.map((c) => (
+              {kalData.cutiList.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
                   <span className="font-semibold tabular-nums">{fmtRentang(c.mulai, c.selesai)}</span>
                   <Chip tone={STATUS_PENGAJUAN[c.status].tone}>{STATUS_PENGAJUAN[c.status].label}</Chip>
@@ -221,10 +251,12 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
           </div>
         )}
         <KalenderKehadiran
-          month={month}
-          rows={s.rows}
-          libur={new Map(libur.map((l) => [l.date, l.keterangan]))}
-          cuti={cuti}
+          month={kal}
+          rows={kalData.rows}
+          libur={new Map(kalData.libur.map((l) => [l.date, l.keterangan]))}
+          cuti={kalData.cutiSet}
+          dibuat={todayWIB(user.createdAt)}
+          nonaktif={tanggalNonaktif(user)}
           hariKerja={setting.hariKerja}
           today={today}
           setting={setting}

@@ -1,14 +1,12 @@
-import Link from "next/link";
 import { datesBetween, monthRange, weekdayOf } from "@/lib/time";
-import { fmtBulan, fmtHariTanggal, fmtJam } from "@/lib/format";
+import { fmtHariTanggal, fmtJam } from "@/lib/format";
 import { cn } from "@/components/ui/cn";
-import { ChevronRightIcon } from "@/components/icons";
 import type { DayRow } from "@/lib/rekap";
 import { bossLabel } from "./parts";
 
 type JamKerja = { jamMasuk: string; toleransiMenit: number };
 
-type CellKind = DayRow["kind"] | "ditolak" | "libur" | "bukanKerja" | "kosong";
+type CellKind = DayRow["kind"] | "ditolak" | "libur" | "bukanKerja" | "kosong" | "luarAkun";
 
 // Warna sama dengan chip status (Ui/KOMPONEN). Sakit dan izin satu warna, dibedakan huruf S / I.
 const STYLE: Record<CellKind, string> = {
@@ -25,6 +23,7 @@ const STYLE: Record<CellKind, string> = {
   libur: "bg-inactive-bg text-inactive-fg",
   bukanKerja: "bg-container text-placeholder",
   kosong: "bg-container/60 text-placeholder",
+  luarAkun: "border border-dashed border-line/70 bg-transparent text-placeholder/70",
 };
 
 const LEGEND: { kind: CellKind; label: string }[] = [
@@ -37,6 +36,7 @@ const LEGEND: { kind: CellKind; label: string }[] = [
   { kind: "cuti", label: "Cuti (C)" },
   { kind: "libur", label: "Libur" },
   { kind: "bukanKerja", label: "Bukan hari kerja / belum dihitung" },
+  { kind: "luarAkun", label: "Di luar masa akun" },
 ];
 
 const HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
@@ -46,7 +46,8 @@ const HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
  * diambil dari baris summarize() (lib/rekap.ts), tidak dihitung ulang.
  * Tanggal tanpa baris: libur (HariLibur), bukan hari kerja, atau belum dihitung
  * (sebelum akun dibuat, setelah nonaktif, atau nanti). Cuti disetujui (`cuti`) juga
- * diwarnai untuk tanggal yang belum lewat.
+ * diwarnai untuk tanggal yang belum lewat. Tanggal sebelum akun dibuat / setelah
+ * dinonaktifkan tampil pudar; tanggal akun dibuat dan dinonaktifkan diberi penanda.
  */
 export function KalenderKehadiran({
   month,
@@ -56,6 +57,8 @@ export function KalenderKehadiran({
   hariKerja,
   today,
   setting,
+  dibuat,
+  nonaktif,
 }: {
   month: string;
   rows: DayRow[];
@@ -65,6 +68,10 @@ export function KalenderKehadiran({
   hariKerja: number[];
   today: string;
   setting: JamKerja;
+  /** Tanggal akun dibuat (WIB). */
+  dibuat: string;
+  /** Tanggal akun dinonaktifkan (WIB), kalau nonaktif. */
+  nonaktif?: string;
 }) {
   const { first, last } = monthRange(month);
   const byDate = new Map(rows.map((r) => [r.date, r]));
@@ -76,7 +83,11 @@ export function KalenderKehadiran({
     let kind: CellKind;
     let label: string;
     let note = "";
-    if (libur.has(date)) {
+    if (date < dibuat || (nonaktif && date > nonaktif)) {
+      kind = "luarAkun";
+      label = "";
+      note = date < dibuat ? "sebelum akun dibuat" : "setelah akun dinonaktifkan";
+    } else if (libur.has(date)) {
       // Libur menang atas absen/izin (libur bisa ditambah boss setelah karyawan absen); tidak dihitung.
       kind = "libur";
       label = libur.get(date) || "Libur";
@@ -96,8 +107,9 @@ export function KalenderKehadiran({
       kind = "kosong";
       label = "";
     }
-    const title = [fmtHariTanggal(date), kind === "libur" && label !== "Libur" ? `Libur: ${label}` : label, note].filter(Boolean).join(" · ");
-    return { date, kind, label, title };
+    const tanda = date === dibuat ? "Akun dibuat" : date === nonaktif ? "Nonaktif" : "";
+    const title = [fmtHariTanggal(date), tanda, kind === "libur" && label !== "Libur" ? `Libur: ${label}` : label, note].filter(Boolean).join(" · ");
+    return { date, kind, label, title, tanda };
   });
 
   const count = (k: CellKind[]) => cells.filter((c) => k.includes(c.kind)).length;
@@ -129,6 +141,20 @@ export function KalenderKehadiran({
               <span className="absolute top-1 right-1.5 text-[10px] font-bold sm:hidden">{{ sakit: "S", izin: "I", cuti: "C" }[c.kind]}</span>
             )}
             {c.label && <span className="hidden truncate text-[11px] leading-tight font-semibold sm:block lg:text-xs">{c.label}</span>}
+            {c.tanda && (
+              <>
+                {/* PC: pil kecil di pojok kanan atas; HP: titik (sel terlalu kecil untuk teks). */}
+                <span
+                  className={cn(
+                    "absolute top-1.5 right-1.5 hidden rounded-full px-1.5 py-0.5 text-[10px] leading-none font-semibold whitespace-nowrap sm:block lg:top-2 lg:right-2",
+                    c.tanda === "Akun dibuat" ? "bg-primary text-white" : "bg-inactive-fg text-card",
+                  )}
+                >
+                  {c.tanda}
+                </span>
+                <span className={cn("absolute right-1.5 bottom-1.5 h-2 w-2 rounded-full sm:hidden", c.tanda === "Akun dibuat" ? "bg-primary" : "bg-inactive-fg")} />
+              </>
+            )}
           </div>
         ))}
         {Array.from({ length: trail }, (_, i) => (
@@ -143,7 +169,7 @@ export function KalenderKehadiran({
               ? count(["tidakHadir", "ditolak"])
               : l.kind === "sakit"
                 ? count(["sakit", "izin"])
-                : l.kind === "bukanKerja"
+                : l.kind === "bukanKerja" || l.kind === "luarAkun"
                   ? null
                   : count([l.kind]);
           return (
@@ -154,36 +180,11 @@ export function KalenderKehadiran({
             </li>
           );
         })}
+        <li className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-primary" />
+          Tanggal akun dibuat
+        </li>
       </ul>
-    </div>
-  );
-}
-
-/**
- * Tombol bulan sebelum / sesudah di judul kalender. Mengganti `?bulan=` halaman
- * (semua angka di halaman ikut bulan itu) lalu menggulir kembali ke kalender.
- * Di luar rentang (sebelum akun dibuat / setelah bulan ini) tombol nonaktif.
- */
-export function KalenderNav({ basePath, month, prev, next }: { basePath: string; month: string; prev?: string; next?: string }) {
-  const btn = "flex h-11 w-11 items-center justify-center rounded-full border border-line";
-  const arrow = (m: string | undefined, dir: "prev" | "next") => {
-    const icon = <ChevronRightIcon className={dir === "prev" ? "rotate-180" : undefined} />;
-    const label = dir === "prev" ? "Bulan sebelumnya" : "Bulan berikutnya";
-    return m ? (
-      <Link href={`${basePath}?bulan=${m}#kalender`} aria-label={`${label}: ${fmtBulan(m)}`} className={cn(btn, "bg-card text-ink hover:bg-container")}>
-        {icon}
-      </Link>
-    ) : (
-      <span aria-hidden="true" className={cn(btn, "cursor-not-allowed bg-container text-placeholder")}>
-        {icon}
-      </span>
-    );
-  };
-  return (
-    <div className="flex items-center gap-2">
-      {arrow(prev, "prev")}
-      <span className="min-w-32 text-center text-sm font-semibold">{fmtBulan(month)}</span>
-      {arrow(next, "next")}
     </div>
   );
 }

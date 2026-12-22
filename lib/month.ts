@@ -14,3 +14,16 @@ export function monthOptions(firstMonth: string, today = todayWIB()) {
     return { value: m, label, short: `${label.slice(0, 3)} ${m.slice(0, 4)}` };
   });
 }
+
+/** "2026-12" + 2 -> "2027-02" (n boleh negatif). */
+export function addMonths(month: string, n: number) {
+  const [y, m] = month.split("-").map(Number);
+  const t = y * 12 + (m - 1) + n;
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`;
+}
+
+/** Bulan dari query (mis. `?kal=`), dibatasi `min` .. `max`; kosong / tidak valid = `fallback`. */
+export function pickMonthIn(q: unknown, min: string, max: string, fallback: string) {
+  const req = typeof q === "string" && isValidMonth(q) ? q : fallback;
+  return req > max ? max : req < min ? min : req;
+}
