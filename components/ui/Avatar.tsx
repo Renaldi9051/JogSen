@@ -3,8 +3,8 @@ import { cn } from "./cn";
 
 type Tone = "dark" | "light" | "warn" | "muted";
 const tones: Record<Tone, string> = {
-  dark: "bg-ink text-white", // boss
-  light: "bg-avatar text-primary", // karyawan
+  dark: "bg-boss-avatar text-boss-avatar-fg", // boss
+  light: "bg-avatar text-primary-text", // karyawan
   warn: "bg-late-bg text-late-fg", // belum pernah login / belum mengisi laporan
   muted: "bg-inactive-bg text-inactive-fg", // akun nonaktif
 };

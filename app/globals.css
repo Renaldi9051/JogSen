@@ -8,8 +8,16 @@
 @theme {
   --color-primary: #ea580c;
   --color-primary-hover: #c2410c;
+  --color-primary-text: #ea580c; /* teks/ikon aksen di atas kartu */
+  --color-primary-text-hover: #c2410c;
+  --color-accent-soft: #fff7ed; /* strip aksen lembut (panel lokasi absen PC) */
   --color-ink: #292524;
   --color-ink-hover: #3b3330;
+  --color-solid: #292524; /* permukaan tombol gelap, tooltip, filter aktif HP */
+  --color-solid-hover: #3b3330;
+  --color-solid-fg: #ffffff;
+  --color-boss-avatar: #292524;
+  --color-boss-avatar-fg: #ffffff;
   --color-muted: #6b6058;
   --color-body: #4a413b; /* teks keterangan di kartu */
   --color-placeholder: #a39589;
@@ -22,20 +30,35 @@
   --color-divider: #f4efeb; /* garis pemisah di dalam kartu, track progress */
   --color-thead: #f7f2ee;
   --color-panel: #f5efea; /* kartu kecil di sidebar */
+  --color-tile: #f8f4f1; /* kotak angka ringkasan detail karyawan */
   --color-avatar: #ffedd5;
+  --color-ring-idle: #ede6e1; /* cincin luar tombol absen nonaktif */
+  --color-toggle-track: #e9e1da;
+  --color-toggle-active: #ffffff;
+  --color-map-bg: #f3eeea;
+  --color-map-grid: #e6ded8;
+  --color-map-road: #ffffff;
+  --color-phone: #292524;
+  --color-phone-notch: #3b3330;
 
-  /* Chip status: bg / teks */
+  /* Chip status: bg / soft / line / teks */
   --color-ok-bg: #dcfce7; /* Tepat waktu: hijau, terpisah dari warna utama oranye */
+  --color-ok-soft: #f0fdf4;
+  --color-ok-line: #bbf7d0;
   --color-ok-fg: #166534;
   --color-late-bg: #fef3c7;
+  --color-late-soft: #fff8e6;
   --color-late-fg: #92400e;
   --color-check-bg: #ede9fe;
   --color-check-fg: #5b21b6;
   --color-absent-bg: #ffe4e6;
+  --color-absent-soft: #fff1f2;
   --color-absent-fg: #9f1239;
   --color-izin-bg: #e0f2fe; /* Sakit / Izin (tidak ada di desain Ui/) */
+  --color-izin-soft: #f0f9ff;
   --color-izin-fg: #075985;
   --color-izintelat-bg: #ecfccb; /* Izin telat (tidak ada di desain Ui/) */
+  --color-izintelat-soft: #f7fee7;
   --color-izintelat-fg: #3f6212;
   /* Status akun (desain Kelola Karyawan) */
   --color-active-bg: #dcfce7;
@@ -57,8 +80,101 @@
   --radius-control: 12px;
 }
 
+:root {
+  color-scheme: light;
+  --color-overlay: rgba(41, 37, 36, 0.4);
+  --color-shadow: rgba(41, 37, 36, 0.25);
+  --color-shadow-lg: rgba(41, 37, 36, 0.35);
+  --color-scrollbar: #ddd2c9;
+  --color-scrollbar-hover: #c4b3a6;
+}
+
+/* Mode gelap hangat (stone dark) mengikuti nuansa hangat tema terang JogSen. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: #c9460b; /* >= 4.5:1 dengan teks putih */
+  --color-primary-hover: #b23c08;
+  --color-primary-text: #fb923c; /* >= 6:1 di atas kartu gelap */
+  --color-primary-text-hover: #fdba74;
+  --color-accent-soft: #2c1d14;
+  --color-ink: #f5f0eb;
+  --color-ink-hover: #e5ddd5;
+  --color-solid: #f2ece6;
+  --color-solid-hover: #e5ddd5;
+  --color-solid-fg: #1c1816;
+  --color-boss-avatar: #463d37;
+  --color-boss-avatar-fg: #f5f0eb;
+  --color-muted: #b2a69c;
+  --color-body: #d6cdc5;
+  --color-placeholder: #96897f;
+  --color-outer: #0f0d0c;
+  --color-container: #171412;
+  --color-mobile: #131110;
+  --color-card: #221e1b;
+  --color-line: #3b342f;
+  --color-line-soft: #2e2824;
+  --color-divider: #2e2824;
+  --color-thead: #2b2521;
+  --color-panel: #191614;
+  --color-tile: #292420;
+  --color-avatar: #3f2618;
+  --color-ring-idle: #2f2925;
+  --color-toggle-track: #12100f;
+  --color-toggle-active: #2e2824;
+  --color-map-bg: #24201d;
+  --color-map-grid: #332c27;
+  --color-map-road: #3e3630;
+  --color-phone: #141210;
+  --color-phone-notch: #3a332e;
+
+  --color-ok-bg: #143022;
+  --color-ok-soft: #16281f;
+  --color-ok-line: #1f5438;
+  --color-ok-fg: #86efac;
+  --color-late-bg: #36260f;
+  --color-late-soft: #2a1f10;
+  --color-late-fg: #fcd34d;
+  --color-check-bg: #2b1e44;
+  --color-check-fg: #c4b5fd;
+  --color-absent-bg: #3b1822;
+  --color-absent-soft: #2d151c;
+  --color-absent-fg: #fda4af;
+  --color-izin-bg: #122c3d;
+  --color-izin-soft: #132430;
+  --color-izin-fg: #7dd3fc;
+  --color-izintelat-bg: #243014;
+  --color-izintelat-soft: #1d2612;
+  --color-izintelat-fg: #bef264;
+  --color-active-bg: #143022;
+  --color-active-fg: #86efac;
+  --color-inactive-bg: #2c2927;
+  --color-inactive-fg: #c5beb8;
+  --color-danger: #fb7185;
+  --color-danger-line: #6b2738;
+  --color-success: #4ade80;
+  --color-bar-good: #15803d;
+  --color-bar-warn: #b45309;
+  --color-bar-bad: #be123c;
+  --color-bar-check: #6d28d9;
+  --color-bar-izin: #0369a1;
+  --color-bar-izintelat: #4a750f;
+
+  --color-overlay: rgba(0, 0, 0, 0.65);
+  --color-shadow: rgba(0, 0, 0, 0.45);
+  --color-shadow-lg: rgba(0, 0, 0, 0.6);
+  --color-scrollbar: #4a4038;
+  --color-scrollbar-hover: #63554b;
+}
+
 body {
   @apply bg-mobile text-ink font-sans;
+}
+
+/* Pastikan halaman bawaan Next.js (mis. 404) ikut tema aplikasi, bukan OS. */
+html[data-theme="light"] body,
+html[data-theme="dark"] body {
+  background-color: var(--color-mobile);
+  color: var(--color-ink);
 }
 
 @layer components {
@@ -92,10 +208,10 @@ body {
 }
 ::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background-color: #ddd2c9;
+  background-color: var(--color-scrollbar);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #c4b3a6;
+  background-color: var(--color-scrollbar-hover);
 }
 ::-webkit-scrollbar-thumb:active {
   background-color: var(--color-primary);
@@ -108,6 +224,6 @@ body {
 @supports not selector(::-webkit-scrollbar) {
   * {
     scrollbar-width: thin;
-    scrollbar-color: #ddd2c9 transparent;
+    scrollbar-color: var(--color-scrollbar) transparent;
   }
 }

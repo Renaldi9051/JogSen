@@ -9,7 +9,7 @@ export function LoginIlustrasi({ className }: { className?: string }) {
     <svg viewBox="0 0 400 240" aria-hidden="true" className={cn("h-auto w-full", className)}>
       <defs>
         <filter id="li-shadow" x="-20%" y="-20%" width="140%" height="150%">
-          <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#292524" floodOpacity="0.1" />
+          <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#000000" floodOpacity="0.16" />
         </filter>
         <clipPath id="li-map">
           <rect x="52" y="62" width="166" height="126" rx="12" />
@@ -54,10 +54,10 @@ export function LoginIlustrasi({ className }: { className?: string }) {
 
       {/* HP dengan tombol absen */}
       <g filter="url(#li-shadow)">
-        <rect x="200" y="34" width="98" height="182" rx="18" className="fill-ink" />
+        <rect x="200" y="34" width="98" height="182" rx="18" className="fill-phone" />
       </g>
       <rect x="206" y="44" width="86" height="162" rx="12" className="fill-card" />
-      <rect x="236" y="38" width="26" height="4" rx="2" className="fill-ink-hover" />
+      <rect x="236" y="38" width="26" height="4" rx="2" className="fill-phone-notch" />
       <rect x="216" y="56" width="42" height="6" rx="3" className="fill-line" />
       <rect x="216" y="67" width="28" height="5" rx="2.5" className="fill-line-soft" />
       <circle cx="249" cy="120" r="34" className="fill-avatar" />

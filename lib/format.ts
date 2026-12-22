@@ -60,3 +60,15 @@ export const fmtBulan = (month: string) => {
 
 /** Jarak meter dibulatkan: 41.6 -> "42 m" */
 export const fmtJarak = (m: number) => `${Math.round(m)} m`;
+
+const NAMA_HARI_PENDEK = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+
+/** Ringkasan jadwal hari kerja: [1..5] -> "Sen–Jum", [1,3,5] -> "Sen, Rab, Jum". */
+export function fmtJadwalHariKerja(hariKerja: number[]) {
+  const aktif = [...new Set(hariKerja)].filter((n) => n >= 1 && n <= 7).sort((a, b) => a - b);
+  if (aktif.length === 0) return "-";
+  const berurutan = aktif.every((n, i) => i === 0 || n === aktif[i - 1] + 1);
+  return berurutan && aktif.length >= 2
+    ? `${NAMA_HARI_PENDEK[aktif[0] - 1]}–${NAMA_HARI_PENDEK[aktif[aktif.length - 1] - 1]}`
+    : aktif.map((n) => NAMA_HARI_PENDEK[n - 1]).join(", ");
+}

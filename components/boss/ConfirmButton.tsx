@@ -74,7 +74,7 @@ export function ConfirmButton<R extends Result>({
       </button>
       <dialog
         ref={ref}
-        className="m-auto w-[min(92vw,440px)] rounded-card bg-card p-0 text-ink shadow-xl backdrop:bg-ink/40"
+        className="m-auto w-[min(92vw,440px)] rounded-card bg-card p-0 text-ink shadow-xl backdrop:bg-[var(--color-overlay)]"
         onClose={() => setResult(null)}
       >
         <div className="flex flex-col gap-4 p-6">

@@ -64,7 +64,7 @@ export function TabBar({ items }: { items: NavItem[] }) {
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex flex-col items-center gap-1 py-1.5 text-[11px]",
-              active ? "font-bold text-primary" : "font-medium text-muted",
+              active ? "font-bold text-primary-text" : "font-medium text-muted",
             )}
           >
             <Icon size={22} />

@@ -54,7 +54,7 @@ export function Logo({ size = "sm", onPrimary = false, className }: { size?: key
         <span className={cn("leading-none font-bold tracking-[-0.02em]", u.word, onPrimary ? "text-white" : "text-ink")}>
           <span className="sr-only">JogSen</span>
           <span aria-hidden="true">
-            J<PinO className={onPrimary ? "text-white" : "text-primary"} />
+            J<PinO className={onPrimary ? "text-white" : "text-primary-text"} />
             gSen
           </span>
         </span>

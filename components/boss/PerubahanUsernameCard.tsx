@@ -20,7 +20,7 @@ export function PerubahanUsernameCard({ list }: { list: Item[] }) {
             <span className="text-[13px] break-all">
               <span className="text-muted line-through decoration-muted/60">@{p.usernameLama}</span>
               <span className="px-1.5 text-muted">→</span>
-              <span className="font-semibold text-primary">@{p.usernameBaru}</span>
+              <span className="font-semibold text-primary-text">@{p.usernameBaru}</span>
             </span>
             <span className="text-xs text-muted">{fmtTanggalJam(p.createdAt)} WIB</span>
           </li>

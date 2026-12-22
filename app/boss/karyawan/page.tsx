@@ -89,7 +89,7 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
                     {!u.isActive ? "Nonaktif" : !u.lastLoginAt ? "Belum pernah login" : "Aktif"}
                   </div>
                   {dulu.has(u.id) && (
-                    <div className="truncate text-xs font-semibold text-primary">
+                    <div className="truncate text-xs font-semibold text-primary-text">
                       @{u.username} · dulu @{dulu.get(u.id)}
                     </div>
                   )}
@@ -126,7 +126,7 @@ export default async function KelolaKaryawan({ searchParams }: PageProps<"/boss/
                         </div>
                         <div className="text-xs text-muted">
                           @{u.username}
-                          {dulu.has(u.id) && <span className="font-semibold text-primary"> · dulu @{dulu.get(u.id)}</span>}
+                          {dulu.has(u.id) && <span className="font-semibold text-primary-text"> · dulu @{dulu.get(u.id)}</span>}
                         </div>
                       </td>
                       <td>{status(u)}</td>

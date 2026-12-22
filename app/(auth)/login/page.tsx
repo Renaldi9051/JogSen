@@ -12,7 +12,7 @@ export default function LoginPage() {
   return (
     <div className="relative flex min-h-dvh flex-1 bg-mobile lg:bg-outer lg:p-6">
       <LoginLatar />
-      <div className="relative mx-auto flex w-full max-w-[1392px] flex-1 flex-col lg:flex-row lg:gap-4 lg:rounded-[24px] lg:bg-container lg:p-4 lg:shadow-[0_20px_60px_-30px_rgba(41,37,36,.35)]">
+      <div className="relative mx-auto flex w-full max-w-[1392px] flex-1 flex-col lg:flex-row lg:gap-4 lg:rounded-[24px] lg:bg-container lg:p-4 lg:shadow-[0_20px_60px_-30px_var(--color-shadow-lg)]">
         {/* Header HP */}
         <header className="flex flex-col gap-[18px] rounded-b-[28px] bg-primary px-6 pt-14 pb-9 text-white lg:hidden">
           <Logo size="md" onPrimary />

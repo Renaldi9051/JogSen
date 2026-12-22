@@ -101,7 +101,7 @@ export default async function LaporanBoss({ searchParams }: PageProps<"/boss/lap
       />
 
       {tampilBelum && belum.length > 0 && (
-        <div role="status" className="rounded-control bg-[#FFF8E6] px-4 py-3 text-[13px] text-[#6B3E06] lg:hidden">
+        <div role="status" className="rounded-control bg-late-soft px-4 py-3 text-[13px] text-late-fg lg:hidden">
           {belum.length} karyawan belum mengisi laporan {kapan}
         </div>
       )}

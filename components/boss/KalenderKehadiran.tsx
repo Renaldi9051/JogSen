@@ -111,7 +111,7 @@ export function KalenderKehadiran({
             className={cn(
               "relative flex h-12 flex-col justify-between rounded-[10px] p-1.5 sm:h-16 lg:h-[74px] lg:rounded-xl lg:p-2",
               STYLE[c.kind],
-              c.date === today && "ring-2 ring-primary ring-offset-1",
+              c.date === today && "ring-2 ring-primary ring-offset-1 ring-offset-card",
             )}
           >
             <span className="text-xs font-bold tabular-nums lg:text-sm">{Number(c.date.slice(8))}</span>

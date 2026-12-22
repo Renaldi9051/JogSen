@@ -30,7 +30,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
       {pos && (
         <span
           role="tooltip"
-          className="pointer-events-none fixed z-50 w-max max-w-60 rounded-lg bg-ink px-2.5 py-1.5 text-xs leading-snug font-medium text-white shadow-lg"
+          className="pointer-events-none fixed z-50 w-max max-w-60 rounded-lg bg-solid px-2.5 py-1.5 text-xs leading-snug font-medium text-solid-fg shadow-lg"
           style={{ left: pos.x, top: pos.y, transform: `translate(-50%, ${pos.below ? "0" : "-100%"})` }}
         >
           {text}

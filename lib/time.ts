@@ -128,3 +128,34 @@ export function addMinutesHHMM(hhmm: string, menit: number) {
   const t = Math.min(hhmmToMinutes(hhmm) + menit, 23 * 60 + 59);
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
+
+export type InfoHariKerjaBulan = {
+  /** Hari kerja dalam sebulan menurut jadwal rutin (Setting.hariKerja), sebelum dikurangi hari libur. */
+  jadwalRutin: number;
+  /** Hari libur yang jatuh di hari kerja rutin (yang benar-benar mengurangi jumlah hari kerja). */
+  liburKerja: number;
+  /** Hari libur yang jatuh di luar hari kerja rutin (mis. Sabtu/Minggu saat tidak bekerja), tidak mengurangi hitungan. */
+  liburLuarKerja: number;
+  /** Total hari kerja efektif sebulan penuh: jadwalRutin - liburKerja. */
+  totalBulan: number;
+};
+
+/** Ringkasan hari kerja sebulan penuh: jadwal rutin, pengurangan hari libur, dan total efektif. */
+export function hitungInfoHariKerja(month: string, hariKerja: number[], liburDates: Iterable<string>): InfoHariKerjaBulan {
+  const { first, last } = monthRange(month);
+  const liburSet = new Set([...liburDates].filter((d) => d >= first && d <= last));
+  let jadwalRutin = 0;
+  let liburKerja = 0;
+  for (const d of datesBetween(first, last)) {
+    if (isWorkWeekday(d, hariKerja)) {
+      jadwalRutin++;
+      if (liburSet.has(d)) liburKerja++;
+    }
+  }
+  return {
+    jadwalRutin,
+    liburKerja,
+    liburLuarKerja: liburSet.size - liburKerja,
+    totalBulan: jadwalRutin - liburKerja,
+  };
+}

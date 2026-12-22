@@ -18,7 +18,7 @@ export default async function LokasiPage() {
 
       <Card>
         <CardHeader title="Titik & Radius">
-          <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-primary hover:text-primary-hover">
+          <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-primary-text hover:text-primary-text-hover">
             Buka di Google Maps
           </a>
         </CardHeader>
@@ -40,16 +40,16 @@ function MapIllustration({ radius }: { radius: number }) {
   return (
     <div
       aria-hidden="true"
-      className="relative h-60 overflow-hidden rounded-[14px] bg-[#F3EEEA] lg:h-72"
+      className="relative h-60 overflow-hidden rounded-[14px] bg-map-bg lg:h-72"
       style={{
         backgroundImage:
-          "linear-gradient(#E6DED8 1px, transparent 1px), linear-gradient(90deg, #E6DED8 1px, transparent 1px), linear-gradient(transparent 44%, #fff 44%, #fff 49%, transparent 49%), linear-gradient(90deg, transparent 29%, #fff 29%, #fff 31%, transparent 31%)",
+          "linear-gradient(var(--color-map-grid) 1px, transparent 1px), linear-gradient(90deg, var(--color-map-grid) 1px, transparent 1px), linear-gradient(transparent 44%, var(--color-map-road) 44%, var(--color-map-road) 49%, transparent 49%), linear-gradient(90deg, transparent 29%, var(--color-map-road) 29%, var(--color-map-road) 31%, transparent 31%)",
         backgroundSize: "28px 28px, 28px 28px, 100% 100%, 100% 100%",
       }}
     >
       <div className="absolute top-1/2 left-1/2 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary bg-primary/15" />
-      <div className="absolute top-1/2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-primary" />
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold">Radius {radius} m</div>
+      <div className="absolute top-1/2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-primary" />
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-card px-2.5 py-1 text-[11px] font-semibold text-ink">Radius {radius} m</div>
     </div>
   );
 }

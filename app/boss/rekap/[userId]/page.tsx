@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 import { requirePage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/setting";
-import { monthRange, monthsBetween, todayWIB } from "@/lib/time";
 import { karyawanSelect, rekapKaryawanBulan } from "@/lib/boss";
 import { isTidakMasuk } from "@/lib/rekap";
 import { monthOptions, pickMonth } from "@/lib/month";
 import { fmtBulan, fmtHariTanggal, fmtJam, fmtJarak } from "@/lib/format";
+import { hitungInfoHariKerja, monthRange, monthsBetween, todayWIB } from "@/lib/time";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
@@ -66,12 +66,14 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
   const bulanAda = monthsBetween(firstMonth, today.slice(0, 7)); // terbaru dulu
   const iBulan = bulanAda.indexOf(month);
 
+  const infoBulan = hitungInfoHariKerja(month, setting.hariKerja, libur.map((l) => l.date));
+  const hadir = s.tepat + s.telat + s.izinTelat + s.dicek;
   const maxBar = Math.max(s.tepat, s.telat, s.izinTelat, s.dicek, s.tidakHadir, s.sakit + s.izin, 1);
 
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <Link href={`/boss/rekap?bulan=${month}`} className="flex min-h-11 items-center gap-1 text-[13px] font-semibold text-primary">
+        <Link href={`/boss/rekap?bulan=${month}`} className="flex min-h-11 items-center gap-1 text-[13px] font-semibold text-primary-text hover:text-primary-text-hover">
           <ChevronRightIcon className="rotate-180" /> Rekap Absen
         </Link>
         <UserPill name={me.name} tone="dark" />
@@ -124,15 +126,20 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
       {/* ===== Hari kerja, tingkat kehadiran, ringkasan ===== */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-4 lg:flex-[1_1_360px]">
-          <Card row className="items-center justify-between">
-            <div>
+          <Card row gap="gap-3" className="items-center justify-between">
+            <div className="min-w-0">
               <div className="text-base font-semibold">Hari Kerja</div>
-              <div className="text-xs text-muted">
-                {fmtBulan(month)}
-                {s.hariKerja !== s.hariKerjaBulan && ` · ${s.hariKerja} sudah berjalan`}
+              <div className="mt-0.5 text-xs text-muted">
+                {fmtBulan(month)} ·{" "}
+                {infoBulan.liburKerja > 0
+                  ? `${infoBulan.totalBulan} hari kerja (${infoBulan.jadwalRutin} − ${infoBulan.liburKerja} libur)`
+                  : `${infoBulan.totalBulan} hari kerja`}
               </div>
             </div>
-            <div className="text-[26px] font-bold">{s.hariKerjaBulan} Hari</div>
+            <div className="shrink-0 text-right">
+              <div className="text-[26px] leading-none font-bold tabular-nums">{hadir} Hari</div>
+              <div className="mt-1 text-xs whitespace-nowrap text-muted">masuk</div>
+            </div>
           </Card>
           <Card>
             <div className="flex items-start justify-between gap-3">
@@ -161,12 +168,12 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
           <CardHeader title={`Ringkasan ${user.name}`} />
           <div className="grid grid-cols-6 gap-1.5 lg:gap-2.5">
             {[
-              { n: s.tepat, label: "Hadir", track: "bg-[#DCFCE7]", bar: "bg-bar-good" },
-              { n: s.telat, label: "Telat", track: "bg-[#FDF3DC]", bar: "bg-bar-warn" },
-              { n: s.izinTelat, label: "Izin telat", track: "bg-[#ECFCCB]", bar: "bg-bar-izintelat" },
-              { n: s.dicek, label: "Perlu dicek", track: "bg-[#EFEBFD]", bar: "bg-bar-check" },
-              { n: s.tidakHadir, label: "Tidak hadir", track: "bg-[#FDE8EB]", bar: "bg-bar-bad" },
-              { n: s.sakit + s.izin, label: "Sakit / izin", track: "bg-[#E0F2FE]", bar: "bg-bar-izin" },
+              { n: s.tepat, label: "Hadir", track: "bg-ok-bg", bar: "bg-bar-good" },
+              { n: s.telat, label: "Telat", track: "bg-late-bg", bar: "bg-bar-warn" },
+              { n: s.izinTelat, label: "Izin telat", track: "bg-izintelat-bg", bar: "bg-bar-izintelat" },
+              { n: s.dicek, label: "Perlu dicek", track: "bg-check-bg", bar: "bg-bar-check" },
+              { n: s.tidakHadir, label: "Tidak hadir", track: "bg-absent-bg", bar: "bg-bar-bad" },
+              { n: s.sakit + s.izin, label: "Sakit / izin", track: "bg-izin-bg", bar: "bg-bar-izin" },
             ].map((b) => (
               <div key={b.label} className={cn("relative flex h-48 flex-col items-center overflow-hidden rounded-2xl pt-3", b.track)}>
                 <span className="relative z-10 text-xl font-semibold">{String(b.n).padStart(2, "0")}</span>
@@ -309,7 +316,7 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
 
 function Tile({ icon, iconClass, n, label, className }: { icon: ReactNode; iconClass: string; n: number; label: string; className?: string }) {
   return (
-    <div className={cn("flex items-center gap-3 rounded-2xl bg-[#F8F4F1] p-3.5 lg:p-4", className)}>
+    <div className={cn("flex items-center gap-3 rounded-2xl bg-tile p-3.5 lg:p-4", className)}>
       <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", iconClass)}>{icon}</span>
       <div>
         <div className="text-base font-bold lg:text-lg">{n} Hari</div>

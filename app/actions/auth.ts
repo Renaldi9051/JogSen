@@ -1,10 +1,13 @@
 "use server";
 import bcrypt from "bcryptjs";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { destroySession, getSession, saveSession } from "@/lib/auth";
 import { homeFor } from "@/lib/session";
+import { THEME_COOKIE_PREFIX } from "@/lib/theme";
+import { getThemeState } from "@/lib/theme-server";
 import { getDummyHash, hashPassword, validateNewPassword } from "@/lib/password";
 import { clearLoginFailures, loginBlockedFor, recordLoginFailure } from "@/lib/rateLimit";
 import { getClientIp } from "@/lib/office";
@@ -130,6 +133,14 @@ export async function gantiUsername(_prev: GantiUsernameState, formData: FormDat
 }
 
 export async function logout() {
+  const { theme } = await getThemeState();
+  const jar = await cookies();
+  jar.set(THEME_COOKIE_PREFIX, theme, {
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: "lax",
+    httpOnly: false,
+  });
   await destroySession();
   redirect("/login");
 }

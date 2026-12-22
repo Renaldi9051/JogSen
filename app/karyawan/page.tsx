@@ -104,7 +104,7 @@ export default async function KaryawanBeranda() {
             laporan.tone === "ok"
               ? "bg-ok-bg text-ok-fg"
               : laporan.tone === "late"
-                ? "bg-late-bg text-[#B45309]"
+                ? "bg-late-bg text-late-fg"
                 : "bg-thead text-muted",
           )}
         >
@@ -200,18 +200,18 @@ export default async function KaryawanBeranda() {
             </h2>
             <div className="grid grid-cols-3 gap-2.5 xl:grid-cols-5">
               {[
-                { n: bulan.tepat, label: "Tepat waktu", bg: "bg-[#F0FDF4]" },
-                { n: bulan.telat, label: "Telat", bg: "bg-[#FFF8E6]" },
-                { n: bulan.izinTelat, label: "Izin telat", bg: "bg-[#F7FEE7]" },
+                { n: bulan.tepat, label: "Tepat waktu", bg: "bg-ok-soft" },
+                { n: bulan.telat, label: "Telat", bg: "bg-late-soft" },
+                { n: bulan.izinTelat, label: "Izin telat", bg: "bg-izintelat-soft" },
                 {
                   n: bulan.tidakHadir,
                   label: "Tidak hadir",
-                  bg: "bg-[#FFF1F2]",
+                  bg: "bg-absent-soft",
                 },
                 {
                   n: bulan.sakit + bulan.izin,
                   label: "Sakit / izin",
-                  bg: "bg-[#F0F9FF]",
+                  bg: "bg-izin-soft",
                 },
               ].map((t) => (
                 <div key={t.label} className={cn("rounded-[14px] p-3.5", t.bg)}>
@@ -222,7 +222,7 @@ export default async function KaryawanBeranda() {
             </div>
             <Link
               href="/karyawan/riwayat"
-              className="text-[13px] font-semibold text-primary hover:text-primary-hover"
+              className="text-[13px] font-semibold text-primary-text hover:text-primary-text-hover"
             >
               Lihat riwayat lengkap
             </Link>

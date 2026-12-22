@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/auth";
+import { getThemeState } from "@/lib/theme-server";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
@@ -7,11 +8,12 @@ import { CalendarIcon, ChevronRightIcon } from "@/components/icons";
 import { GantiPasswordForm, GantiPasswordRow } from "@/components/GantiPasswordCard";
 import { GantiUsernameForm, GantiUsernameRow } from "@/components/GantiUsernameCard";
 import { LogoutButton } from "@/components/LogoutButton";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 // Desain: Ui/KARYAWAN "Akun karyawan" (PC) dan "Akun karyawan (HP)".
 // Kartu "Perangkat terdaftar" dihapus bersama fitur kunci perangkat (17 Des 2026).
 export default async function AkunPage() {
-  const me = await requirePage("KARYAWAN");
+  const [me, { theme, cookieName }] = await Promise.all([requirePage("KARYAWAN"), getThemeState()]);
 
   return (
     <>
@@ -34,6 +36,7 @@ export default async function AkunPage() {
         <div className="rounded-card bg-card px-4 py-1">
           <GantiUsernameRow username={me.username} />
           <GantiPasswordRow />
+          <ThemeToggle initialTheme={theme} cookieName={cookieName} variant="row" />
           <Link href="/karyawan/riwayat" className="flex min-h-14 items-center gap-3 text-ink">
             <CalendarIcon size={20} />
             <span className="flex-1 text-sm font-medium">Riwayat absen</span>
@@ -63,7 +66,7 @@ export default async function AkunPage() {
           </Card>
         </div>
 
-        <Card className="flex-[1_1_360px]">
+        <Card className="min-w-0 flex-[1_1_360px]">
           <h2 className="text-base font-semibold">Ganti Password</h2>
           <GantiPasswordForm />
         </Card>

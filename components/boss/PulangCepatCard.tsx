@@ -26,7 +26,7 @@ export function PulangCepatCard({ list, today }: { list: Item[]; today: string }
             <li key={p.id} className="flex flex-col gap-1.5 border-b border-divider py-3 first:pt-0 last:border-b-0 last:pb-0">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <Link href={`/boss/rekap/${p.user.id}?bulan=${p.date.slice(0, 7)}`} className="text-sm font-semibold hover:text-primary">
+                  <Link href={`/boss/rekap/${p.user.id}?bulan=${p.date.slice(0, 7)}`} className="text-sm font-semibold hover:text-primary-text">
                     {p.user.name}
                   </Link>
                   <div className="text-xs text-muted tabular-nums">

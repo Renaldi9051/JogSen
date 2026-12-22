@@ -44,7 +44,7 @@ function UbahJabatan({ u, trigger, className, label }: { u: KaryawanItem; trigge
       <button type="button" onClick={open} className={className} aria-label={label}>
         {trigger}
       </button>
-      <dialog ref={ref} className="m-auto w-[min(92vw,440px)] rounded-card bg-card p-0 text-ink shadow-xl backdrop:bg-ink/40">
+      <dialog ref={ref} className="m-auto w-[min(92vw,440px)] rounded-card bg-card p-0 text-ink shadow-xl backdrop:bg-[var(--color-overlay)]">
         <form
           className="flex flex-col gap-4 p-6"
           onSubmit={(e) => {

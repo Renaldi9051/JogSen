@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { isHadir, izinSelect, summarize, type Summary } from "@/lib/rekap";
-import { addDays, monthRange, todayWIB, weekdayOf } from "@/lib/time";
+import { addDays, hitungInfoHariKerja, monthRange, todayWIB, weekdayOf } from "@/lib/time";
 import { workDaysBetween } from "@/lib/workday";
 import { pulangSelect } from "@/lib/pulang";
 
@@ -99,12 +99,17 @@ export type RekapRow = { user: Awaited<ReturnType<typeof rekapRange>>["rows"][nu
  */
 export async function rekapBulan(month: string, hariKerja: number[], today = todayWIB()) {
   const { first, last } = monthRange(month);
-  const { rows: semua, workDays, workDaysBulan } = await rekapRange(first, last, hariKerja, today);
+  const [{ rows: semua, workDays, workDaysBulan }, liburBulan] = await Promise.all([
+    rekapRange(first, last, hariKerja, today),
+    db.hariLibur.findMany({ where: { date: { gte: first, lte: last } }, select: { date: true } }),
+  ]);
+  const infoBulan = hitungInfoHariKerja(month, hariKerja, liburBulan.map((l) => l.date));
   return {
     rows: semua.filter((r) => r.user.isActive),
     nonaktif: semua.filter((r) => !r.user.isActive),
     hariKerjaSampaiHariIni: workDays.length,
     hariKerjaBulan: workDaysBulan.length,
+    infoBulan,
   };
 }
 

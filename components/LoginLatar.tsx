@@ -27,9 +27,9 @@ const KANAN: Item[] = [
 ];
 
 const TONE = {
-  card: "bg-card text-primary shadow-[0_10px_30px_-12px_rgba(41,37,36,.25)]",
+  card: "bg-card text-primary-text shadow-[0_10px_30px_-12px_var(--color-shadow)]",
   primary: "bg-primary text-white shadow-[0_10px_30px_-10px_rgba(234,88,12,.55)]",
-  soft: "bg-avatar text-primary-hover",
+  soft: "bg-avatar text-primary-text-hover",
 };
 
 function Kolom({ items, side }: { items: Item[]; side: "left" | "right" }) {

@@ -62,11 +62,11 @@ export function LaporanFilter({ tanggal, today, kemarin, label, user, users }: P
           { t: today, l: "Hari ini" },
           { t: kemarin, l: "Kemarin" },
         ].map((c) => (
-          <button key={c.l} type="button" onClick={() => go({ tanggal: c.t })} className={cn(pill, tanggal === c.t && "border-ink bg-ink text-white")}>
+          <button key={c.l} type="button" onClick={() => go({ tanggal: c.t })} className={cn(pill, tanggal === c.t && "border-solid bg-solid text-solid-fg")}>
             {c.l}
           </button>
         ))}
-        <button type="button" onClick={pickDate} className={cn(pill, tanggal !== today && tanggal !== kemarin && "border-ink bg-ink text-white")}>
+        <button type="button" onClick={pickDate} className={cn(pill, tanggal !== today && tanggal !== kemarin && "border-solid bg-solid text-solid-fg")}>
           {tanggal !== today && tanggal !== kemarin ? label : "Pilih tanggal"}
           {dateInput}
         </button>

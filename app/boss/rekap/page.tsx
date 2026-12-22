@@ -5,7 +5,7 @@ import { getSetting } from "@/lib/setting";
 import { todayWIB } from "@/lib/time";
 import { rekapBulan, type RekapRow } from "@/lib/boss";
 import { monthOptions, pickMonth } from "@/lib/month";
-import { fmtBulan, fmtTanggalBulanTahun } from "@/lib/format";
+import { fmtBulan, fmtJadwalHariKerja, fmtTanggalBulanTahun } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Table } from "@/components/ui/Table";
@@ -37,11 +37,22 @@ export default async function RekapPage({ searchParams }: PageProps<"/boss/rekap
   const unduh = `/boss/rekap/unduh?bulan=${month}`;
   const detail = (id: string) => `/boss/rekap/${id}?bulan=${month}`;
 
+  const jadwalLabel = fmtJadwalHariKerja(setting.hariKerja);
+  const { infoBulan } = r;
+  const rincianJadwal =
+    infoBulan.liburKerja > 0
+      ? `jadwal ${infoBulan.jadwalRutin} hari (${jadwalLabel}) − ${infoBulan.liburKerja} hari libur = ${infoBulan.totalBulan} hari efektif`
+      : `jadwal ${infoBulan.jadwalRutin} hari (${jadwalLabel}), belum ada hari libur`;
   const hariKerja = (
-    <>
-      <strong className="text-ink">{r.hariKerjaBulan}</strong> hari kerja
-      {r.hariKerjaSampaiHariIni !== r.hariKerjaBulan && ` · ${r.hariKerjaSampaiHariIni} sudah berjalan`}
-    </>
+    <div className="flex flex-col gap-0.5">
+      <div>
+        <strong className="text-ink tabular-nums">{r.hariKerjaBulan} hari kerja</strong>
+        {r.hariKerjaSampaiHariIni !== r.hariKerjaBulan
+          ? ` · ${r.hariKerjaSampaiHariIni} sudah berjalan`
+          : ` (${fmtBulan(month)})`}
+      </div>
+      <div className="text-xs text-muted">{rincianJadwal}</div>
+    </div>
   );
 
   return (
@@ -65,8 +76,8 @@ export default async function RekapPage({ searchParams }: PageProps<"/boss/rekap
         }
       />
 
-      <div className="flex items-center gap-2 lg:hidden">
-        <span className="rounded-full bg-card px-4 py-2.5 text-[13px] text-muted">{hariKerja}</span>
+      <div className="lg:hidden">
+        <div className="rounded-card bg-card px-4 py-3 text-[13px] text-muted">{hariKerja}</div>
       </div>
       <div className="hidden lg:flex">
         <div className="rounded-card bg-card px-[18px] py-3.5 text-sm text-muted">{hariKerja}</div>
@@ -202,7 +213,7 @@ function TabelRekap({ rows, detail, nonaktif }: { rows: RekapRow[]; detail: (id:
               </div>
             </td>
             <td>
-              <Link href={detail(u.id)} className="text-[13px] font-semibold text-primary hover:text-primary-hover">
+              <Link href={detail(u.id)} className="text-[13px] font-semibold text-primary-text hover:text-primary-text-hover">
                 Detail
               </Link>
             </td>

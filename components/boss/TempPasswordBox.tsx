@@ -15,7 +15,7 @@ export function TempPasswordBox({ title, password }: { title: string; password: 
     }
   }
   return (
-    <div role="status" className="flex flex-col gap-2.5 rounded-[14px] border border-[#BBF7D0] bg-[#F0FDF4] p-4">
+    <div role="status" className="flex flex-col gap-2.5 rounded-[14px] border border-ok-line bg-ok-soft p-4">
       <div className="text-sm font-semibold text-ok-fg">{title}</div>
       <div className="text-xs text-muted">Password sementara</div>
       <div className="flex items-center gap-2">
@@ -26,7 +26,7 @@ export function TempPasswordBox({ title, password }: { title: string; password: 
           type="button"
           onClick={copy}
           aria-label="Salin password"
-          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] border border-line bg-card text-primary hover:bg-container"
+          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] border border-line bg-card text-primary-text hover:bg-container"
         >
           {copied ? <CheckIcon /> : <CopyIcon />}
         </button>

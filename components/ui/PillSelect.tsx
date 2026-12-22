@@ -129,7 +129,7 @@ export function PillSelect({
           role="listbox"
           aria-label={label}
           className={cn(
-            "absolute top-full z-40 mt-2 max-h-72 min-w-full overflow-auto rounded-2xl border border-line bg-card p-1.5 shadow-[0_16px_40px_-12px_rgba(41,37,36,.25)]",
+            "absolute top-full z-40 mt-2 max-h-72 min-w-full overflow-auto rounded-2xl border border-line bg-card p-1.5 shadow-[0_16px_40px_-12px_var(--color-shadow)]",
             align === "right" ? "right-0" : "left-0",
           )}
         >
@@ -147,7 +147,7 @@ export function PillSelect({
                 className={cn(
                   "flex cursor-pointer items-center justify-between gap-4 rounded-xl px-3 py-2.5 text-[13px] whitespace-nowrap",
                   i === active && "bg-thead",
-                  selected ? "font-semibold text-primary" : "text-ink",
+                  selected ? "font-semibold text-primary-text" : "text-ink",
                 )}
               >
                 {o.label}

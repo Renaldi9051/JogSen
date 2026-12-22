@@ -31,7 +31,7 @@ export function CardHeader({ title, href, linkLabel, children }: { title: ReactN
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-[15px] font-semibold lg:text-base">{title}</h2>
       {href && linkLabel && (
-        <Link href={href} className="text-[13px] font-semibold text-primary hover:text-primary-hover">
+        <Link href={href} className="text-[13px] font-semibold text-primary-text hover:text-primary-text-hover">
           {linkLabel}
         </Link>
       )}

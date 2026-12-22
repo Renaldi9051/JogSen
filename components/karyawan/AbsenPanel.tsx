@@ -100,7 +100,7 @@ export function AbsenPanel({ state, liburKet, izin, izinTelat, radiusM, done }: 
           };
 
   const active = state === "belum";
-  const ringBg = active ? "bg-[#FFEDD5]" : "bg-[#EDE6E1]";
+  const ringBg = active ? "bg-avatar" : "bg-ring-idle";
   const btnBg = active ? "bg-primary enabled:hover:bg-primary-hover" : "bg-placeholder";
 
   const location = done
@@ -140,7 +140,7 @@ export function AbsenPanel({ state, liburKet, izin, izinTelat, radiusM, done }: 
       <div
         className={cn(
           "flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]",
-          ok === true ? "bg-[#DCFCE7] text-success" : ok === false ? "bg-late-bg text-late-fg" : "bg-thead text-muted",
+          ok === true ? "bg-ok-bg text-ok-fg" : ok === false ? "bg-late-bg text-late-fg" : "bg-thead text-muted",
         )}
       >
         {icon}
@@ -181,7 +181,7 @@ export function AbsenPanel({ state, liburKet, izin, izinTelat, radiusM, done }: 
         <div className="flex min-w-60 flex-1 flex-col gap-3.5">
           <h2 className="text-lg font-bold">{v.headline}</h2>
           <p className="text-sm leading-normal text-body" aria-live="polite">{v.msg}</p>
-          <div className="flex items-center gap-3 rounded-control bg-[#FFF7ED] px-3.5 py-3">
+          <div className="flex items-center gap-3 rounded-control bg-accent-soft px-3.5 py-3">
             {statusIcon(location.ok, <MapPinIcon />, "pc")}
             <span className="flex-1 text-sm font-medium">{location.pc}</span>
             {trailing(location.ok)}

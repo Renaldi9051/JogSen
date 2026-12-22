@@ -225,7 +225,7 @@ export default async function BossDashboard() {
                     {rows.map((r) => (
                       <tr key={r.u.id}>
                         <td>
-                          <Link href={`/boss/rekap/${r.u.id}`} className="flex items-center gap-2.5 font-semibold hover:text-primary">
+                          <Link href={`/boss/rekap/${r.u.id}`} className="flex items-center gap-2.5 font-semibold hover:text-primary-text">
                             <Avatar name={r.u.name} size={32} />
                             {r.u.name}
                           </Link>
