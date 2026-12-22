@@ -4,13 +4,14 @@ import { fmtBulan, fmtHariTanggal } from "@/lib/format";
 import { cn } from "@/components/ui/cn";
 import { ChevronRightIcon } from "@/components/icons";
 
-type Kind = "ada" | "terlambat" | "sakit" | "kosong" | "hariIni" | "libur" | "luar";
+type Kind = "ada" | "terlambat" | "sakit" | "cuti" | "kosong" | "hariIni" | "libur" | "luar";
 
 // Warna sama dengan chip status. "luar" = sebelum akun dibuat atau tanggal nanti (tidak bisa dipilih).
 const STYLE: Record<Kind, string> = {
   ada: "bg-ok-bg text-ok-fg",
   terlambat: "bg-late-bg text-late-fg",
   sakit: "bg-izin-bg text-izin-fg",
+  cuti: "bg-cuti-bg text-cuti-fg",
   kosong: "bg-absent-bg text-absent-fg",
   hariIni: "border-2 border-dashed border-line bg-card text-ink",
   libur: "bg-container text-muted",
@@ -21,13 +22,14 @@ const LABEL: Record<Kind, string> = {
   ada: "Laporan terkirim",
   terlambat: "Laporan terlambat",
   sakit: "Sakit, tidak perlu laporan",
+  cuti: "Cuti, tidak perlu laporan",
   kosong: "Tidak ada laporan",
   hariIni: "Hari ini, belum diisi",
   libur: "Libur / bukan hari kerja",
   luar: "",
 };
 
-const LEGEND: Kind[] = ["ada", "terlambat", "kosong", "sakit", "libur"];
+const LEGEND: Kind[] = ["ada", "terlambat", "kosong", "sakit", "cuti", "libur"];
 
 const HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
@@ -43,6 +45,7 @@ export function KalenderLaporan({
   fromDate,
   reports,
   sakit,
+  cuti,
   libur,
   hariKerja,
   prev,
@@ -54,6 +57,8 @@ export function KalenderLaporan({
   fromDate: string;
   reports: Map<string, { isLate: boolean }>;
   sakit: Set<string>;
+  /** Tanggal cuti yang disetujui. */
+  cuti: Set<string>;
   libur: Map<string, string>;
   hariKerja: number[];
   prev?: string;
@@ -69,8 +74,9 @@ export function KalenderLaporan({
     let kind: Kind;
     if (date < fromDate || date > today) kind = "luar";
     else if (rep) kind = rep.isLate ? "terlambat" : "ada";
-    else if (sakit.has(date)) kind = "sakit";
     else if (!kerja) kind = "libur";
+    else if (cuti.has(date)) kind = "cuti";
+    else if (sakit.has(date)) kind = "sakit";
     else if (date === today) kind = "hariIni";
     else kind = "kosong";
     return { date, kind };

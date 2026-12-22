@@ -8,7 +8,7 @@ import { deflateRawSync } from "node:zlib";
 
 export type StyleKey =
   | "title" | "sub" | "head" | "text" | "wrap" | "num" | "pct" | "label" | "note"
-  | "ok" | "late" | "check" | "absent" | "izin" | "izinTelat" | "inactive";
+  | "ok" | "late" | "check" | "absent" | "izin" | "izinTelat" | "cuti" | "inactive";
 
 export type CellValue = string | number | null | undefined;
 export type Cell = CellValue | { v: CellValue; s: StyleKey };
@@ -30,6 +30,7 @@ const C = {
   okBg: "DCFCE7", okFg: "166534", lateBg: "FEF3C7", lateFg: "92400E",
   checkBg: "EDE9FE", checkFg: "5B21B6", absentBg: "FFE4E6", absentFg: "9F1239",
   izinBg: "E0F2FE", izinFg: "075985", izinTelatBg: "ECFCCB", izinTelatFg: "3F6212", inactiveBg: "E8ECEF", inactiveFg: "475569",
+  cutiBg: "CCFBF1", cutiFg: "115E59",
 };
 
 const font = (o: { b?: boolean; sz?: number; color?: string }) =>
@@ -47,6 +48,7 @@ const FONTS = [
   font({ b: true, color: C.izinFg }), // 9
   font({ b: true, color: C.inactiveFg }), // 10
   font({ b: true, color: C.izinTelatFg }), // 11
+  font({ b: true, color: C.cutiFg }), // 12
 ];
 
 const solid = (rgb: string) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor indexed="64"/></patternFill></fill>`;
@@ -62,6 +64,7 @@ const FILLS = [
   solid(C.izinBg), // 8
   solid(C.inactiveBg), // 9
   solid(C.izinTelatBg), // 10
+  solid(C.cutiBg), // 11
 ];
 
 const side = (n: string) => `<${n} style="thin"><color rgb="FF${C.line}"/></${n}>`;
@@ -85,6 +88,7 @@ const XFS: Record<StyleKey, Xf> & { default: Xf } = {
   absent: { font: 8, fill: 7, border: true },
   izin: { font: 9, fill: 8, border: true },
   izinTelat: { font: 11, fill: 10, border: true },
+  cuti: { font: 12, fill: 11, border: true },
   inactive: { font: 10, fill: 9, border: true },
 };
 const KEYS = Object.keys(XFS) as (StyleKey | "default")[];

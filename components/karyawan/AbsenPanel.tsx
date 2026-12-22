@@ -6,8 +6,10 @@ import { CheckIcon, ClockIcon, InfoIcon, MapPinIcon, WarningIcon } from "@/compo
 import { cn } from "@/components/ui/cn";
 
 export type AbsenPanelProps = {
-  /** belum: bisa absen; sudah: tercatat hari ini; izin: sakit/izin hari ini; libur: bukan hari kerja */
-  state: "belum" | "sudah" | "izin" | "libur";
+  /** belum: bisa absen; sudah: tercatat hari ini; izin: sakit/izin hari ini; cuti: cuti disetujui; libur: bukan hari kerja */
+  state: "belum" | "sudah" | "izin" | "cuti" | "libur";
+  /** Rentang cuti yang sedang berjalan (state "cuti"). */
+  cutiRentang?: string;
   liburKet?: string;
   /** Diisi kalau state "izin". */
   izin?: { jenis: "Sakit" | "Izin"; alasan: string };
@@ -32,7 +34,7 @@ type Phase = "idle" | "locating" | "sending";
  * Tombol absen + status lokasi. Layout HP dan PC sesuai desain Ui/KARYAWAN, tanpa
  * baris WiFi kantor (cek IP dihapus 16 Des 2026, ACUAN bagian 15).
  */
-export function AbsenPanel({ state, liburKet, izin, izinTelat, radiusM, done }: AbsenPanelProps) {
+export function AbsenPanel({ state, liburKet, cutiRentang, izin, izinTelat, radiusM, done }: AbsenPanelProps) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
   const [, startTransition] = useTransition();
@@ -83,6 +85,13 @@ export function AbsenPanel({ state, liburKet, izin, izinTelat, radiusM, done }: 
                 ? `Alasan: ${izin.alasan}. Tidak perlu absen hari ini, tetapi tetap wajib mengisi laporan progress.`
                 : `Alasan: ${izin?.alasan ?? "-"}. Tidak perlu absen dan mengisi laporan hari ini.`,
           }
+        : state === "cuti"
+        ? {
+            label: "Cuti",
+            sub: "Disetujui boss",
+            headline: "Kamu sedang cuti hari ini",
+            msg: `Cuti ${cutiRentang ?? ""}. Tidak perlu absen dan mengisi laporan.`,
+          }
         : state === "libur"
         ? {
             label: "Libur",
@@ -121,7 +130,7 @@ export function AbsenPanel({ state, liburKet, izin, izinTelat, radiusM, done }: 
           busy && "animate-pulse",
         )}
       >
-        {state === "sudah" || state === "izin" ? <CheckIcon size={34} /> : <ClockIcon size={34} />}
+        {state === "sudah" || state === "izin" || state === "cuti" ? <CheckIcon size={34} /> : <ClockIcon size={34} />}
         <span className={cn("font-bold", size === "hp" ? "text-xl" : "text-[22px]")}>{v.label}</span>
         <span className="text-xs opacity-90">{v.sub}</span>
       </button>

@@ -20,8 +20,10 @@ export const izinSelect = { date: true, jenis: true, alasan: true } as const;
  * - belumAbsen: hari ini, belum absen dan belum sakit/izin
  * - libur: ada absen/izin di tanggal yang (sekarang) bukan hari kerja, mis. boss menambah
  *   hari libur setelah karyawan absen. Tidak dihitung apa pun (22 Des 2026).
+ * - cuti: hari kerja dalam cuti yang disetujui boss, tanpa absen. Bukan hadir, bukan
+ *   "tidak hadir", dan keluar dari pembagi persen (22 Des 2026).
  */
-export type DayKind = "tepat" | "telat" | "izinTelat" | "dicek" | "tidakHadir" | "sakit" | "izin" | "belumAbsen" | "libur";
+export type DayKind = "tepat" | "telat" | "izinTelat" | "dicek" | "tidakHadir" | "sakit" | "izin" | "belumAbsen" | "libur" | "cuti";
 
 /** Hari yang menambah persentase kehadiran. */
 export const isHadir = (kind: DayKind) => kind === "tepat" || kind === "telat" || kind === "izinTelat" || kind === "dicek";
@@ -73,11 +75,16 @@ export type Summary = {
   tidakHadir: number;
   sakit: number;
   izin: number;
-  /** Hari kerja yang sudah berjalan (lewat, atau hari ini kalau sudah absen / izin). */
+  /**
+   * Hari kerja cuti (disetujui) di seluruh rentang, termasuk yang belum lewat, tanpa hari
+   * yang ternyata ada absennya. Tidak termasuk `hariKerja` / `hariKerjaBulan`.
+   */
+  cuti: number;
+  /** Hari kerja yang sudah berjalan (lewat, atau hari ini kalau sudah absen / izin), di luar cuti. */
   hariKerja: number;
   /**
    * Semua hari kerja di rentang (mis. sebulan penuh, termasuk yang belum lewat), dikurangi
-   * hari libur, sejak akun dibuat dan sampai tanggal nonaktif. Pembagi persen (22 Des 2026).
+   * hari libur dan hari cuti, sejak akun dibuat dan sampai tanggal nonaktif. Pembagi persen (22 Des 2026).
    */
   hariKerjaBulan: number;
   /**
@@ -91,6 +98,7 @@ export type Summary = {
 /**
  * @param workDays hari kerja (sudah dikurangi HariLibur) dalam rentang yang dilihat, sampai hari ini
  * @param workDaysBulan semua hari kerja (sudah dikurangi HariLibur) di rentang penuh, termasuk yang belum lewat
+ * @param cuti tanggal cuti yang DISETUJUI (lib/cuti.ts tanggalCuti); hari kerjanya keluar dari pembagi
  * @param sampai tanggal terakhir yang ikut pembagi (tanggal akun dinonaktifkan); kosong = sampai akhir rentang
  * @param fromDate tanggal mulai dihitung (mis. tanggal akun dibuat); sebelum ini tidak ada "tidak hadir"
  * @param today tanggal hari ini (WIB); tanggal setelahnya diabaikan
@@ -100,6 +108,7 @@ export function summarize({
   izin = [],
   workDays,
   workDaysBulan,
+  cuti = new Set(),
   sampai,
   fromDate,
   today,
@@ -109,6 +118,7 @@ export function summarize({
   izin?: IzinRow[];
   workDays: string[];
   workDaysBulan: string[];
+  cuti?: Set<string>;
   sampai?: string;
   fromDate: string;
   today: string;
@@ -119,8 +129,24 @@ export function summarize({
   const workSet = new Set(workDays.filter((d) => d >= fromDate && d <= today));
   const dates = [...new Set([...workSet, ...byDate.keys(), ...izinBy.keys()])].sort().reverse();
 
-  const hariKerjaBulan = workDaysBulan.filter((d) => d >= fromDate && (!sampai || d <= sampai)).length;
-  const s: Summary = { rows: [], tepat: 0, telat: 0, izinTelat: 0, dicek: 0, tidakHadir: 0, sakit: 0, izin: 0, hariKerja: 0, hariKerjaBulan, persen: null };
+  const dihitung = workDaysBulan.filter((d) => d >= fromDate && (!sampai || d <= sampai));
+  // Hari cuti yang ternyata ada absennya tetap dihitung hadir (absen menang).
+  const hariCuti = dihitung.filter((d) => cuti.has(d) && !byDate.has(d)).length;
+  const hariKerjaBulan = dihitung.length - hariCuti;
+  const s: Summary = {
+    rows: [],
+    tepat: 0,
+    telat: 0,
+    izinTelat: 0,
+    dicek: 0,
+    tidakHadir: 0,
+    sakit: 0,
+    izin: 0,
+    cuti: hariCuti,
+    hariKerja: 0,
+    hariKerjaBulan,
+    persen: null,
+  };
   let hadirHariKerja = 0;
 
   for (const date of dates) {
@@ -128,12 +154,14 @@ export function summarize({
     const found = izinBy.get(date);
     // Sakit/izin + absen di hari yang sama ditolak server; kalau tetap ada, absen yang dipakai.
     // Izin telat selalu ikut (alasannya ditampilkan di samping absen).
-    const iz = found && (!att || found.jenis === "TELAT") ? found : undefined;
+    // Cuti disetujui menang atas izin/sakit, kalah dari absen.
+    const isCuti = !att && cuti.has(date);
+    const iz = !isCuti && found && (!att || found.jenis === "TELAT") ? found : undefined;
     // Tanggal di luar hari kerja (libur ditambah setelah absen, atau hari kerja diubah): tampil Libur, tidak dihitung.
-    const kind = workSet.has(date) ? dayKind(date, today, view, att, iz) : "libur";
+    const kind: DayKind = !workSet.has(date) ? "libur" : isCuti ? "cuti" : dayKind(date, today, view, att, iz);
     s.rows.push({ date, att, izin: iz, kind });
-    if (kind !== "belumAbsen" && kind !== "libur") s[kind]++;
-    if (workSet.has(date) && kind !== "belumAbsen") {
+    if (kind !== "belumAbsen" && kind !== "libur" && kind !== "cuti") s[kind]++;
+    if (workSet.has(date) && kind !== "belumAbsen" && kind !== "cuti") {
       s.hariKerja++;
       if (isHadir(kind)) hadirHariKerja++;
     }

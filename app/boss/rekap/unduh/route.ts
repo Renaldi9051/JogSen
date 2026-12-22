@@ -8,8 +8,8 @@ import { pickMonth } from "@/lib/month";
 import { fmtBulan, fmtTanggalBulanTahun, fmtTanggalPanjang, fmtJam } from "@/lib/format";
 import type { RekapRow } from "@/lib/boss";
 
-const KOLOM = ["No", "Nama", "Username", "Jabatan", "Status akun", "Tepat waktu", "Telat", "Izin telat", "Perlu dicek", "Tidak hadir", "Sakit", "Izin", "Hari kerja bulan ini", "Kehadiran"];
-const LEBAR = [5, 26, 20, 20, 24, 11, 9, 10, 11, 11, 9, 9, 13, 12];
+const KOLOM = ["No", "Nama", "Username", "Jabatan", "Status akun", "Tepat waktu", "Telat", "Izin telat", "Perlu dicek", "Tidak hadir", "Sakit", "Izin", "Cuti", "Hari kerja bulan ini", "Kehadiran"];
+const LEBAR = [5, 26, 20, 20, 24, 11, 9, 10, 11, 11, 9, 9, 9, 13, 12];
 
 const baris = ({ user: u, summary: s }: RekapRow, i: number): Cell[] => [
   i + 1,
@@ -26,6 +26,7 @@ const baris = ({ user: u, summary: s }: RekapRow, i: number): Cell[] => [
   s.tidakHadir,
   s.sakit,
   s.izin,
+  s.cuti,
   s.hariKerjaBulan,
   s.persen === null ? { v: "-", s: "num" } : { v: s.persen / 100, s: "pct" },
 ];
@@ -68,7 +69,7 @@ export async function GET(req: Request) {
           [],
         ]
       : []),
-    [{ v: "Kehadiran = (tepat waktu + telat + izin telat + perlu dicek) dibagi semua hari kerja bulan itu (di luar hari libur). Perlu dicek tetap hadir sampai boss memutuskan; ditolak = tidak hadir.", s: "note" }],
+    [{ v: "Kehadiran = (tepat waktu + telat + izin telat + perlu dicek) dibagi semua hari kerja bulan itu (di luar hari libur dan hari cuti yang disetujui). Perlu dicek tetap hadir sampai boss memutuskan; ditolak = tidak hadir.", s: "note" }],
     [{ v: "Izin telat = datang telat setelah mengajukan izin telat sebelum jam masuk; tidak dihitung telat.", s: "note" }],
     [{ v: "Sakit dan izin tidak dicatat tidak hadir, tetapi tetap dihitung hari kerja. Hari ini baru dihitung kalau karyawan sudah absen atau izin.", s: "note" }],
   ];

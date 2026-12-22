@@ -7,7 +7,7 @@ import { Chip } from "@/components/ui/Chip";
 import { FormError } from "@/components/FormError";
 import { ClockIcon, InfoIcon } from "@/components/icons";
 import { fmtHHMM } from "@/lib/format";
-import { STATUS_PULANG, type PulangRow } from "@/lib/pulang";
+import { STATUS_PENGAJUAN, type PulangRow } from "@/lib/pulang";
 
 const SUB: Record<PulangRow["status"], string> = {
   MENUNGGU: "Sudah terkirim, menunggu keputusan boss.",
@@ -31,7 +31,7 @@ export function PulangCepat({ pulang, jamAbsen }: { pulang: PulangRow | null; ja
   );
 
   if (pulang) {
-    const st = STATUS_PULANG[pulang.status];
+    const st = STATUS_PENGAJUAN[pulang.status];
     return (
       <section className="flex flex-col gap-3 rounded-card bg-card p-4 lg:rounded-[20px] lg:p-6">
         <div className="flex items-center gap-3">

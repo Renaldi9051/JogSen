@@ -9,7 +9,7 @@ import { fmtBulan, fmtHariTanggal, fmtHHMM, fmtJam, fmtNama, fmtTanggalPanjang }
 import { bossLabel } from "@/components/boss/parts";
 import type { DayRow } from "@/lib/rekap";
 import { BAGIAN, poin } from "@/lib/laporan";
-import { STATUS_PULANG } from "@/lib/pulang";
+import { STATUS_PENGAJUAN } from "@/lib/pulang";
 
 const KOLOM = ["Tanggal", "Jam masuk", "Jarak (m)", "Akurasi GPS (m)", "Status", "Catatan perlu dicek", "Alasan sakit/izin/izin telat", "Pulang cepat", ...BAGIAN.map((b) => b.label), "Laporan terlambat"];
 const LEBAR = [18, 10, 9, 13, 20, 26, 26, 28, 32, 32, 26, 32, 12];
@@ -25,7 +25,7 @@ function statusStyle(r: DayRow): StyleKey {
   if (r.kind === "libur") return "inactive";
   if (r.att?.reviewStatus === "DITOLAK") return "absent";
   if (r.kind === "belumAbsen" && r.izin?.jenis === "TELAT") return "izinTelat";
-  return ({ tepat: "ok", telat: "late", izinTelat: "izinTelat", dicek: "check", tidakHadir: "absent", sakit: "izin", izin: "izin", belumAbsen: "inactive", libur: "inactive" } as const)[r.kind];
+  return ({ tepat: "ok", telat: "late", izinTelat: "izinTelat", dicek: "check", tidakHadir: "absent", sakit: "izin", izin: "izin", belumAbsen: "inactive", libur: "inactive", cuti: "cuti" } as const)[r.kind];
 }
 
 /** Unduh rekap harian satu karyawan untuk satu bulan (Excel .xlsx), termasuk alasan "Perlu dicek". */
@@ -63,6 +63,7 @@ export async function GET(req: Request, ctx: RouteContext<"/boss/rekap/[userId]/
     ["Hari kerja bulan ini", s.hariKerjaBulan, "Tidak hadir", s.tidakHadir],
     ["Sudah berjalan", s.hariKerja, "Sakit", s.sakit],
     ["Kehadiran", s.persen === null ? "-" : { v: s.persen / 100, s: "pct" }, "Izin", s.izin],
+    ["", null, "Cuti (hari kerja)", s.cuti],
   ];
   // Label kiri kosong dibiarkan polos, bukan kotak abu-abu.
   const infoRows: Row[] = info.map(([l1, v1, l2, v2]) => [l1 ? { v: l1, s: "label" } : null, v1, null, { v: l2, s: "label" }, v2]);
@@ -88,7 +89,7 @@ export async function GET(req: Request, ctx: RouteContext<"/boss/rekap/[userId]/
         { v: bossLabel(r, setting), s: statusStyle(r) },
         a?.flags.join("; ") || "",
         r.izin?.alasan ?? "",
-        pc ? { v: `${fmtHHMM(pc.jam)} · ${STATUS_PULANG[pc.status].label}\n${pc.alasan}`, s: "wrap" } : "",
+        pc ? { v: `${fmtHHMM(pc.jam)} · ${STATUS_PENGAJUAN[pc.status].label}\n${pc.alasan}`, s: "wrap" } : "",
         ...BAGIAN.map((b) => sel(rep?.[b.key])),
         rep ? { v: rep.isLate ? "Ya" : "Tidak", s: rep.isLate ? "late" : "num" } : { v: "-", s: "num" },
       ];

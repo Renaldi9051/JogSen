@@ -1,10 +1,10 @@
 import { fmtHHMM } from "@/lib/format";
-import { STATUS_PULANG, type PulangRow } from "@/lib/pulang";
+import { STATUS_PENGAJUAN, type PulangRow } from "@/lib/pulang";
 import { Chip } from "@/components/ui/Chip";
 
 /** Keterangan pulang cepat di baris absen (boss): jam, status, dan alasan. */
 export function PulangNote({ p }: { p: PulangRow }) {
-  const st = STATUS_PULANG[p.status];
+  const st = STATUS_PENGAJUAN[p.status];
   return (
     <div className="flex flex-col items-start gap-1 text-xs leading-snug">
       <span className="flex flex-wrap items-center gap-1.5">

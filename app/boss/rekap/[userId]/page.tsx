@@ -7,8 +7,9 @@ import { getSetting } from "@/lib/setting";
 import { karyawanSelect, rekapKaryawanBulan } from "@/lib/boss";
 import { isTidakMasuk } from "@/lib/rekap";
 import { monthOptions, pickMonth } from "@/lib/month";
-import { fmtBulan, fmtHariTanggal, fmtJam, fmtJarak, fmtNama } from "@/lib/format";
+import { fmtBulan, fmtHariTanggal, fmtJam, fmtJarak, fmtNama, fmtRentang } from "@/lib/format";
 import { hitungInfoHariKerja, monthRange, monthsBetween, todayWIB } from "@/lib/time";
+import { STATUS_PENGAJUAN } from "@/lib/pulang";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
@@ -43,7 +44,7 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
 
   // 3 bulan terakhir (sampai bulan terpilih), tidak sebelum akun dibuat.
   const tiga = monthsBetween(firstMonth, month).slice(0, 3).reverse();
-  const [{ summary: s, attendances }, ...lalu] = await Promise.all([
+  const [{ summary: s, attendances, cuti }, ...lalu] = await Promise.all([
     rekapKaryawanBulan(user, month, setting.hariKerja, today),
     ...tiga.filter((m) => m !== month).map((m) => rekapKaryawanBulan(user, m, setting.hariKerja, today)),
   ]);
@@ -51,7 +52,7 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
   tiga.filter((m) => m !== month).forEach((m, i) => persenBulan.set(m, lalu[i].summary.persen));
   persenBulan.set(month, s.persen);
 
-  const [reports, libur, pulang] = await Promise.all([
+  const [reports, libur, pulang, cutiBulan] = await Promise.all([
     db.progressReport.findMany({
       where: { userId: user.id, date: { gte: first, lte: last } },
       orderBy: { date: "desc" },
@@ -59,6 +60,11 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
     }),
     db.hariLibur.findMany({ where: { date: { gte: first, lte: last } }, select: { date: true, keterangan: true } }),
     db.pulangCepat.findMany({ where: { userId: user.id, date: { gte: first, lte: last } }, select: { date: true, jam: true, alasan: true, status: true } }),
+    db.cuti.findMany({
+      where: { userId: user.id, status: { in: ["MENUNGGU", "DISETUJUI"] }, mulai: { lte: last }, selesai: { gte: first } },
+      orderBy: { mulai: "asc" },
+      select: { id: true, mulai: true, selesai: true, alasan: true, status: true },
+    }),
   ]);
   const pulangBy = new Map(pulang.map((p) => [p.date, p]));
   const attBy = new Map(attendances.map((a) => [a.date, a]));
@@ -69,7 +75,7 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
 
   const infoBulan = hitungInfoHariKerja(month, setting.hariKerja, libur.map((l) => l.date));
   const hadir = s.tepat + s.telat + s.izinTelat + s.dicek;
-  const maxBar = Math.max(s.tepat, s.telat, s.izinTelat, s.dicek, s.tidakHadir, s.sakit + s.izin, 1);
+  const maxBar = Math.max(s.tepat, s.telat, s.izinTelat, s.dicek, s.tidakHadir, s.sakit + s.izin, s.cuti, 1);
 
   return (
     <>
@@ -135,6 +141,7 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
                 {infoBulan.liburKerja > 0
                   ? `${infoBulan.totalBulan} hari kerja (${infoBulan.jadwalRutin} − ${infoBulan.liburKerja} libur)`
                   : `${infoBulan.totalBulan} hari kerja`}
+                {s.cuti > 0 && ` · di luar ${s.cuti} hari cuti`}
               </div>
             </div>
             <div className="shrink-0 text-right">
@@ -167,7 +174,7 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
 
         <Card className="min-w-0 lg:flex-[2_1_480px]">
           <CardHeader title={`Ringkasan ${user.name}`} />
-          <div className="grid grid-cols-6 gap-1.5 lg:gap-2.5">
+          <div className="grid grid-cols-7 gap-1 lg:gap-2.5">
             {[
               { n: s.tepat, label: "Hadir", track: "bg-ok-bg", bar: "bg-bar-good" },
               { n: s.telat, label: "Telat", track: "bg-late-bg", bar: "bg-bar-warn" },
@@ -175,6 +182,7 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
               { n: s.dicek, label: "Perlu dicek", track: "bg-check-bg", bar: "bg-bar-check" },
               { n: s.tidakHadir, label: "Tidak hadir", track: "bg-absent-bg", bar: "bg-bar-bad" },
               { n: s.sakit + s.izin, label: "Sakit / izin", track: "bg-izin-bg", bar: "bg-bar-izin" },
+              { n: s.cuti, label: "Cuti", track: "bg-cuti-bg", bar: "bg-bar-cuti" },
             ].map((b) => (
               <div key={b.label} className={cn("relative flex h-48 flex-col items-center overflow-hidden rounded-2xl pt-3", b.track)}>
                 <span className="relative z-10 text-xl font-semibold">{String(b.n).padStart(2, "0")}</span>
@@ -195,10 +203,28 @@ export default async function DetailKaryawan({ params, searchParams }: PageProps
         <CardHeader title="Kalender Kehadiran">
           <KalenderNav basePath={`/boss/rekap/${user.id}`} month={month} prev={bulanAda[iBulan + 1]} next={iBulan > 0 ? bulanAda[iBulan - 1] : undefined} />
         </CardHeader>
+        {/* Cuti karyawan ini di bulan ini (22 Des 2026): jumlah hari kerja + periodenya. */}
+        {cutiBulan.length > 0 && (
+          <div className="flex flex-col gap-2 rounded-control bg-cuti-bg/60 px-4 py-3">
+            <div className="text-sm font-semibold text-cuti-fg">
+              {s.cuti > 0 ? `Cuti ${s.cuti} hari kerja di ${fmtBulan(month)}` : `Pengajuan cuti di ${fmtBulan(month)}`}
+            </div>
+            <ul className="flex flex-col gap-1.5">
+              {cutiBulan.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+                  <span className="font-semibold tabular-nums">{fmtRentang(c.mulai, c.selesai)}</span>
+                  <Chip tone={STATUS_PENGAJUAN[c.status].tone}>{STATUS_PENGAJUAN[c.status].label}</Chip>
+                  <span className="min-w-0 break-words text-body">{c.alasan}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <KalenderKehadiran
           month={month}
           rows={s.rows}
           libur={new Map(libur.map((l) => [l.date, l.keterangan]))}
+          cuti={cuti}
           hariKerja={setting.hariKerja}
           today={today}
           setting={setting}

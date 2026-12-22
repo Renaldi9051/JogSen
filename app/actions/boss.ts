@@ -117,6 +117,7 @@ export async function hapusKaryawan(userId: string, namaDiketik: string): Promis
     db.izin.deleteMany({ where: { userId } }),
     db.perubahanUsername.deleteMany({ where: { userId } }),
     db.pulangCepat.deleteMany({ where: { userId } }),
+    db.cuti.deleteMany({ where: { userId } }),
     db.user.delete({ where: { id: userId } }),
   ]);
   refresh();
@@ -243,4 +244,21 @@ export async function putuskanPulangCepat(id: string, keputusan: "DISETUJUI" | "
   refresh();
   revalidatePath("/karyawan", "layout");
   return { ok: true, msg: keputusan === "DISETUJUI" ? "Pulang cepat disetujui" : "Pulang cepat ditolak" };
+}
+
+/**
+ * Boss menyetujui / menolak pengajuan cuti (22 Des 2026). Hanya yang masih menunggu;
+ * keputusan final. Cuti disetujui: hari kerjanya tampil "Cuti" dan keluar dari pembagi persen.
+ */
+export async function putuskanCuti(id: string, keputusan: "DISETUJUI" | "DITOLAK"): Promise<ActionResult> {
+  await requireBoss();
+  if (keputusan !== "DISETUJUI" && keputusan !== "DITOLAK") return { ok: false, msg: "Keputusan tidak valid" };
+  const { count } = await db.cuti.updateMany({
+    where: { id, status: "MENUNGGU" },
+    data: { status: keputusan, diputuskanAt: new Date() },
+  });
+  if (!count) return { ok: false, msg: "Pengajuan tidak ditemukan atau sudah diputuskan" };
+  refresh();
+  revalidatePath("/karyawan", "layout");
+  return { ok: true, msg: keputusan === "DISETUJUI" ? "Cuti disetujui" : "Cuti ditolak" };
 }

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 
-export type ChipTone = "ok" | "late" | "check" | "absent" | "izin" | "izinTelat" | "active" | "inactive";
+export type ChipTone = "ok" | "late" | "check" | "absent" | "izin" | "izinTelat" | "cuti" | "active" | "inactive";
 
 const tones: Record<ChipTone, string> = {
   ok: "bg-ok-bg text-ok-fg", // Tepat waktu
@@ -10,6 +10,7 @@ const tones: Record<ChipTone, string> = {
   absent: "bg-absent-bg text-absent-fg", // Tidak hadir, Belum absen
   izin: "bg-izin-bg text-izin-fg", // Sakit, Izin
   izinTelat: "bg-izintelat-bg text-izintelat-fg", // Izin telat
+  cuti: "bg-cuti-bg text-cuti-fg", // Cuti
   active: "bg-active-bg text-active-fg", // Akun aktif
   inactive: "bg-inactive-bg text-inactive-fg", // Akun nonaktif
 };

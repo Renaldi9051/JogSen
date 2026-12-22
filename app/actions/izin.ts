@@ -37,6 +37,8 @@ export async function ajukanIzin(_prev: IzinState, formData: FormData): Promise<
 
   const absen = await db.attendance.findUnique({ where: { userId_date: { userId: user.id, date } }, select: { id: true } });
   if (absen) return { error: "Kamu sudah absen hari ini, izin tidak bisa diajukan" };
+  const cuti = await db.cuti.findFirst({ where: { userId: user.id, status: "DISETUJUI", mulai: { lte: date }, selesai: { gte: date } }, select: { id: true } });
+  if (cuti) return { error: "Kamu sedang cuti hari ini, izin tidak perlu diajukan" };
 
   try {
     await db.izin.create({ data: { userId: user.id, date, jenis, alasan } });

@@ -4,8 +4,9 @@ import { db } from "@/lib/db";
 import { getSetting } from "@/lib/setting";
 import { isReportLate, isWorkWeekday, sebelumJamMasuk, todayWIB } from "@/lib/time";
 import { bisaLaporan, isTidakMasuk, kindOf } from "@/lib/rekap";
-import { attSelect, ringkasanBulanKaryawan } from "@/lib/karyawan";
-import { fmtBulan, fmtHHMM, fmtJam, fmtTanggalPanjang } from "@/lib/format";
+import { attSelect, cutiKaryawan, ringkasanBulanKaryawan } from "@/lib/karyawan";
+import { MAX_HARI_CUTI } from "@/lib/cuti";
+import { fmtBulan, fmtHHMM, fmtJam, fmtRentang, fmtTanggalPanjang } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Logo } from "@/components/Logo";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
@@ -15,6 +16,7 @@ import { dayLabel, dayTone } from "@/components/DayChip";
 import { AbsenPanel } from "@/components/karyawan/AbsenPanel";
 import { IzinForm } from "@/components/karyawan/IzinForm";
 import { PulangCepat } from "@/components/karyawan/PulangCepat";
+import { CutiKaryawan } from "@/components/karyawan/CutiKaryawan";
 import { ReportIcon } from "@/components/icons";
 
 // Desain: Ui/KARYAWAN "Beranda karyawan" (PC) dan "Absen karyawan" (HP).
@@ -24,7 +26,7 @@ export default async function KaryawanBeranda() {
   const now = new Date();
   const today = todayWIB(now);
 
-  const [att, izin, report, libur, bulan, pulang] = await Promise.all([
+  const [att, izin, report, libur, bulan, pulang, cuti] = await Promise.all([
     db.attendance.findUnique({
       where: { userId_date: { userId: me.id, date: today } },
       select: attSelect,
@@ -43,19 +45,24 @@ export default async function KaryawanBeranda() {
       where: { userId_date: { userId: me.id, date: today } },
       select: { jam: true, alasan: true, status: true },
     }),
+    cutiKaryawan(me.id, today, setting.hariKerja),
   ]);
 
   const workday = isWorkWeekday(today, setting.hariKerja) && !libur;
   // Sakit/izin = tidak masuk. Izin telat tetap absen + laporan (ACUAN bagian 15).
   const tidakMasuk = isTidakMasuk(izin);
   const izinTelat = izin?.jenis === "TELAT" ? izin : null;
-  const state = att ? "sudah" : tidakMasuk ? "izin" : workday ? "belum" : "libur";
+  // Cuti disetujui hari ini (tanpa absen) menang atas izin, sama seperti rekap (lib/rekap.ts).
+  const cutiHariIni = !att && workday ? cuti.find((c) => c.status === "DISETUJUI" && c.mulai <= today) : undefined;
+  const state = att ? "sudah" : cutiHariIni ? "cuti" : tidakMasuk ? "izin" : workday ? "belum" : "libur";
   const izinJenis = izin?.jenis === "SAKIT" ? "Sakit" : "Izin";
   // Hari ini dijadikan libur setelah absen: tampil Libur, tidak dihitung.
   const row = att ? { date: today, att, kind: workday ? kindOf(att, "karyawan", izin ?? undefined) : ("libur" as const) } : null;
   const statusText = row
     ? dayLabel(row, setting)
-    : tidakMasuk
+    : cutiHariIni
+      ? "Cuti"
+      : tidakMasuk
       ? izinJenis
       : workday
         ? izinTelat
@@ -66,7 +73,9 @@ export default async function KaryawanBeranda() {
     ? { ok: "text-ok-fg", late: "text-late-fg", izinTelat: "text-izintelat-fg", absent: "text-absent-fg", inactive: "text-muted" }[
         dayTone(row) as "ok" | "late" | "izinTelat" | "absent" | "inactive"
       ]
-    : tidakMasuk
+    : cutiHariIni
+      ? "text-cuti-fg"
+      : tidakMasuk
       ? "text-izin-fg"
       : workday
         ? izinTelat
@@ -94,8 +103,8 @@ export default async function KaryawanBeranda() {
           cta: "Isi laporan",
         };
 
-  // Sakit tidak perlu laporan; izin tetap wajib (ACUAN bagian 15).
-  const laporanCard = (workday || att) && izin?.jenis !== "SAKIT" && (
+  // Sakit dan cuti tidak perlu laporan; izin tetap wajib (ACUAN bagian 15).
+  const laporanCard = (workday || att) && izin?.jenis !== "SAKIT" && !cutiHariIni && (
     <section className="flex flex-col gap-3 rounded-card bg-card p-4 lg:rounded-[20px] lg:p-6">
       <div className="flex items-center gap-3">
         <div
@@ -162,6 +171,7 @@ export default async function KaryawanBeranda() {
         <AbsenPanel
           state={state}
           liburKet={libur?.keterangan}
+          cutiRentang={cutiHariIni ? fmtRentang(cutiHariIni.mulai, cutiHariIni.selesai) : undefined}
           izin={izin && tidakMasuk ? { jenis: izinJenis, alasan: izin.alasan } : undefined}
           izinTelat={izinTelat?.alasan}
           radiusM={setting.officeRadiusM}
@@ -198,7 +208,7 @@ export default async function KaryawanBeranda() {
             <h2 className="text-base font-semibold">
               {fmtBulan(today.slice(0, 7))}
             </h2>
-            <div className="grid grid-cols-3 gap-2.5 xl:grid-cols-5">
+            <div className="grid grid-cols-3 gap-2.5">
               {[
                 { n: bulan.tepat, label: "Tepat waktu", bg: "bg-ok-soft" },
                 { n: bulan.telat, label: "Telat", bg: "bg-late-soft" },
@@ -213,6 +223,7 @@ export default async function KaryawanBeranda() {
                   label: "Sakit / izin",
                   bg: "bg-izin-soft",
                 },
+                { n: bulan.cuti, label: "Cuti", bg: "bg-cuti-soft" },
               ].map((t) => (
                 <div key={t.label} className={cn("rounded-[14px] p-3.5", t.bg)}>
                   <div className="text-2xl font-bold">{t.n}</div>
@@ -230,6 +241,11 @@ export default async function KaryawanBeranda() {
           {laporanCard}
           {att && <PulangCepat pulang={pulang} jamAbsen={fmtJam(att.checkInAt)} />}
           {state === "belum" && !izin && <IzinForm bolehTelat={sebelumJamMasuk(now, setting.jamMasuk)} jamMasuk={fmtHHMM(setting.jamMasuk)} />}
+          <CutiKaryawan
+            list={cuti.map((c) => ({ id: c.id, rentang: fmtRentang(c.mulai, c.selesai), hariKerja: c.hariKerja, alasan: c.alasan, status: c.status }))}
+            today={today}
+            maxHari={MAX_HARI_CUTI}
+          />
         </div>
       </div>
     </>

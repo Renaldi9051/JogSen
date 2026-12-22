@@ -41,6 +41,10 @@ export async function absen(samples: unknown): Promise<AbsenResult> {
   const izin = await db.izin.findUnique({ where: { userId_date: { userId: user.id, date } }, select: { jenis: true } });
   if (izin && isTidakMasuk(izin)) return { ok: false, msg: `Kamu sudah tercatat ${izin.jenis === "SAKIT" ? "sakit" : "izin"} hari ini, tidak bisa absen` };
 
+  // 2c. Sedang cuti (disetujui boss)? Tidak bisa absen (ACUAN bagian 15, 22 Des 2026).
+  const cuti = await db.cuti.findFirst({ where: { userId: user.id, status: "DISETUJUI", mulai: { lte: date }, selesai: { gte: date } }, select: { id: true } });
+  if (cuti) return { ok: false, msg: "Kamu sedang cuti hari ini, tidak bisa absen" };
+
   // 3. Sampel dengan akurasi terbaik
   const best = samples.reduce((a, b) => (b.accuracy < a.accuracy ? b : a));
   if (best.accuracy > MAX_ACCURACY_M)

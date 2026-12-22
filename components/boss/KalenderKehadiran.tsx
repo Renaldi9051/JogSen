@@ -20,6 +20,7 @@ const STYLE: Record<CellKind, string> = {
   ditolak: "bg-absent-bg text-absent-fg",
   sakit: "bg-izin-bg text-izin-fg",
   izin: "bg-izin-bg text-izin-fg",
+  cuti: "bg-cuti-bg text-cuti-fg",
   belumAbsen: "border-2 border-dashed border-line bg-card text-muted",
   libur: "bg-inactive-bg text-inactive-fg",
   bukanKerja: "bg-container text-placeholder",
@@ -33,6 +34,7 @@ const LEGEND: { kind: CellKind; label: string }[] = [
   { kind: "dicek", label: "Perlu dicek" },
   { kind: "tidakHadir", label: "Tidak hadir / ditolak" },
   { kind: "sakit", label: "Sakit (S) / izin (I)" },
+  { kind: "cuti", label: "Cuti (C)" },
   { kind: "libur", label: "Libur" },
   { kind: "bukanKerja", label: "Bukan hari kerja / belum dihitung" },
 ];
@@ -43,12 +45,14 @@ const HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
  * Kalender satu bulan untuk detail karyawan (sisi boss). Status tiap tanggal
  * diambil dari baris summarize() (lib/rekap.ts), tidak dihitung ulang.
  * Tanggal tanpa baris: libur (HariLibur), bukan hari kerja, atau belum dihitung
- * (sebelum akun dibuat, setelah nonaktif, atau nanti).
+ * (sebelum akun dibuat, setelah nonaktif, atau nanti). Cuti disetujui (`cuti`) juga
+ * diwarnai untuk tanggal yang belum lewat.
  */
 export function KalenderKehadiran({
   month,
   rows,
   libur,
+  cuti,
   hariKerja,
   today,
   setting,
@@ -56,6 +60,8 @@ export function KalenderKehadiran({
   month: string;
   rows: DayRow[];
   libur: Map<string, string>;
+  /** Tanggal cuti yang disetujui (semua tanggal kalender). */
+  cuti: Set<string>;
   hariKerja: number[];
   today: string;
   setting: JamKerja;
@@ -79,6 +85,10 @@ export function KalenderKehadiran({
       kind = row.kind !== "libur" && row.att?.reviewStatus === "DITOLAK" ? "ditolak" : row.kind;
       label = bossLabel(row, setting, true);
       if (row.izin) note = row.izin.alasan;
+    } else if (cuti.has(date) && hariKerja.includes(weekdayOf(date))) {
+      // Cuti yang belum lewat (baris summarize() hanya sampai hari ini).
+      kind = "cuti";
+      label = "Cuti";
     } else if (!hariKerja.includes(weekdayOf(date))) {
       kind = "bukanKerja";
       label = "";
@@ -115,8 +125,8 @@ export function KalenderKehadiran({
             )}
           >
             <span className="text-xs font-bold tabular-nums lg:text-sm">{Number(c.date.slice(8))}</span>
-            {(c.kind === "sakit" || c.kind === "izin") && (
-              <span className="absolute top-1 right-1.5 text-[10px] font-bold sm:hidden">{c.kind === "sakit" ? "S" : "I"}</span>
+            {(c.kind === "sakit" || c.kind === "izin" || c.kind === "cuti") && (
+              <span className="absolute top-1 right-1.5 text-[10px] font-bold sm:hidden">{{ sakit: "S", izin: "I", cuti: "C" }[c.kind]}</span>
             )}
             {c.label && <span className="hidden truncate text-[11px] leading-tight font-semibold sm:block lg:text-xs">{c.label}</span>}
           </div>

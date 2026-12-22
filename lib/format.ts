@@ -80,3 +80,13 @@ export function fmtJadwalHariKerja(hariKerja: number[]) {
     ? `${NAMA_HARI_PENDEK[aktif[0] - 1]}–${NAMA_HARI_PENDEK[aktif[aktif.length - 1] - 1]}`
     : aktif.map((n) => NAMA_HARI_PENDEK[n - 1]).join(", ");
 }
+
+/** "2026-12-23" -> "23 Des" (tanpa tahun). */
+export const fmtTanggalStr = (date: string) => fTanggalPendek.format(d12(date));
+
+/** Rentang tanggal cuti: "23 Des", "23 Des – 27 Des", atau dengan tahun kalau beda tahun. */
+export function fmtRentang(mulai: string, selesai: string) {
+  if (mulai === selesai) return fmtTanggalStr(mulai);
+  if (mulai.slice(0, 4) !== selesai.slice(0, 4)) return `${fmtTanggalStr(mulai)} ${mulai.slice(0, 4)} – ${fmtTanggalStr(selesai)} ${selesai.slice(0, 4)}`;
+  return `${fmtTanggalStr(mulai)} – ${fmtTanggalStr(selesai)}`;
+}

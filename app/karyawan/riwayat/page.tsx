@@ -51,13 +51,14 @@ export default async function RiwayatPage({
       />
 
       {/* HP: ringkasan */}
-      <div className="grid grid-cols-5 gap-1.5 rounded-card bg-primary p-4 text-center text-white lg:hidden">
+      <div className="grid grid-cols-3 gap-x-1.5 gap-y-3 rounded-card bg-primary p-4 text-center text-white lg:hidden">
         {[
           { n: s.tepat, label: "Tepat waktu" },
           { n: s.telat, label: "Telat" },
           { n: s.izinTelat, label: "Izin telat" },
           { n: s.tidakHadir, label: "Tidak hadir" },
           { n: s.sakit + s.izin, label: "Sakit / izin" },
+          { n: s.cuti, label: "Cuti" },
         ].map((t) => (
           <div key={t.label}>
             <div className="text-[22px] font-bold">{t.n}</div>
@@ -67,7 +68,7 @@ export default async function RiwayatPage({
       </div>
 
       {/* PC: ringkasan */}
-      <div className="hidden grid-cols-6 gap-3 lg:grid">
+      <div className="hidden grid-cols-7 gap-3 lg:grid">
         {[
           {
             label: "Kehadiran",
@@ -83,6 +84,7 @@ export default async function RiwayatPage({
             color: "text-absent-fg",
           },
           { label: "Sakit / izin", value: s.sakit + s.izin, color: "text-izin-fg" },
+          { label: "Cuti", value: s.cuti, color: "text-cuti-fg" },
         ].map((t) => (
           <div key={t.label} className="rounded-card bg-card p-[18px]">
             <div className="text-[13px] text-muted">{t.label}</div>

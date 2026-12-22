@@ -60,6 +60,9 @@
   --color-izintelat-bg: #ecfccb; /* Izin telat (tidak ada di desain Ui/) */
   --color-izintelat-soft: #f7fee7;
   --color-izintelat-fg: #3f6212;
+  --color-cuti-bg: #ccfbf1; /* Cuti (tidak ada di desain Ui/) */
+  --color-cuti-soft: #f0fdfa;
+  --color-cuti-fg: #115e59;
   /* Status akun (desain Kelola Karyawan) */
   --color-active-bg: #dcfce7;
   --color-active-fg: #166534;
@@ -75,6 +78,7 @@
   --color-bar-check: #7c3aed;
   --color-bar-izin: #0284c7;
   --color-bar-izintelat: #65a30d;
+  --color-bar-cuti: #0d9488;
 
   --radius-card: 18px;
   --radius-control: 12px;
@@ -145,6 +149,9 @@ html[data-theme="dark"] {
   --color-izintelat-bg: #243014;
   --color-izintelat-soft: #1d2612;
   --color-izintelat-fg: #bef264;
+  --color-cuti-bg: #0f2e2b;
+  --color-cuti-soft: #112522;
+  --color-cuti-fg: #5eead4;
   --color-active-bg: #143022;
   --color-active-fg: #86efac;
   --color-inactive-bg: #2c2927;
@@ -158,6 +165,7 @@ html[data-theme="dark"] {
   --color-bar-check: #6d28d9;
   --color-bar-izin: #0369a1;
   --color-bar-izintelat: #4a750f;
+  --color-bar-cuti: #0f766e;
 
   --color-overlay: rgba(0, 0, 0, 0.65);
   --color-shadow: rgba(0, 0, 0, 0.45);

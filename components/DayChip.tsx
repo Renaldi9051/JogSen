@@ -14,6 +14,7 @@ const tones: Record<DayRow["kind"], ChipTone> = {
   izin: "izin",
   belumAbsen: "absent",
   libur: "inactive",
+  cuti: "cuti",
 };
 
 /** Label status harian. `short` untuk HP ("Telat 12 mnt"). */
@@ -41,6 +42,8 @@ export function dayLabel(row: DayRow, s: JamKerja, short = false) {
       return row.izin?.jenis === "TELAT" ? (short ? "Izin telat" : "Izin telat · belum tiba") : "Belum absen";
     case "libur":
       return short ? "Libur" : "Libur · tidak dihitung";
+    case "cuti":
+      return "Cuti";
   }
 }
 

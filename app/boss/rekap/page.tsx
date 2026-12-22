@@ -112,10 +112,10 @@ export default async function RekapPage({ searchParams }: PageProps<"/boss/rekap
               <TabelRekap rows={rows} detail={detail} />
               <p className="flex gap-2 text-xs text-muted">
                 <InfoIcon size={16} className="shrink-0" />
-                Kehadiran = (hadir + telat + izin telat + perlu dicek) dibagi semua hari kerja bulan itu (di luar hari libur). Izin telat = datang telat setelah mengajukan
+                Kehadiran = (hadir + telat + izin telat + perlu dicek) dibagi semua hari kerja bulan itu (di luar hari libur dan cuti). Izin telat = datang telat setelah mengajukan
                 izin telat sebelum jam masuk, tidak dihitung telat. Absen &quot;Perlu dicek&quot; tetap dihitung hadir sampai boss
                 memutuskan; absen yang ditolak dihitung tidak hadir. Sakit dan izin tidak dicatat tidak hadir, tetapi tetap dihitung hari
-                kerja (tidak menambah kehadiran). Karena pembaginya sebulan penuh, persen naik seiring bulan berjalan dan ikut
+                kerja (tidak menambah kehadiran). Cuti yang disetujui boss tidak dihitung hari kerja, jadi tidak mengurangi persen. Karena pembaginya sebulan penuh, persen naik seiring bulan berjalan dan ikut
                 berubah kalau boss menambah atau menghapus hari libur.
               </p>
             </Card>
@@ -170,6 +170,7 @@ function KartuHP({ row: { user: u, summary: s }, href }: { row: RekapRow; href: 
           {` · ${s.tidakHadir} tidak hadir`}
           {s.sakit > 0 && ` · ${s.sakit} sakit`}
           {s.izin > 0 && ` · ${s.izin} izin`}
+          {s.cuti > 0 && ` · ${s.cuti} cuti`}
         </div>
       </Link>
     </li>
@@ -178,7 +179,7 @@ function KartuHP({ row: { user: u, summary: s }, href }: { row: RekapRow; href: 
 
 function TabelRekap({ rows, detail, nonaktif }: { rows: RekapRow[]; detail: (id: string) => string; nonaktif?: boolean }) {
   return (
-    <Table minWidth={nonaktif ? 1040 : 940}>
+    <Table minWidth={nonaktif ? 1100 : 1000}>
       <thead>
         <tr>
           <th>Nama</th>
@@ -190,7 +191,8 @@ function TabelRekap({ rows, detail, nonaktif }: { rows: RekapRow[]; detail: (id:
           <th>Tidak hadir</th>
           <th>Sakit</th>
           <th>Izin</th>
-          <th className="w-[24%]">Kehadiran</th>
+          <th>Cuti</th>
+          <th className="w-[22%]">Kehadiran</th>
           <th>Aksi</th>
         </tr>
       </thead>
@@ -206,6 +208,7 @@ function TabelRekap({ rows, detail, nonaktif }: { rows: RekapRow[]; detail: (id:
             <td className="tabular-nums">{s.tidakHadir}</td>
             <td className="tabular-nums">{s.sakit}</td>
             <td className="tabular-nums">{s.izin}</td>
+            <td className="tabular-nums">{s.cuti}</td>
             <td>
               <div className="flex items-center gap-2.5">
                 <PctBar persen={s.persen} className="flex-1" />

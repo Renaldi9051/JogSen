@@ -5,7 +5,7 @@ import { getSetting } from "@/lib/setting";
 import { addMinutesHHMM, todayWIB } from "@/lib/time";
 import { isWorkDay } from "@/lib/workday";
 import { dayKind, isTidakMasuk, izinSelect, type DayRow } from "@/lib/rekap";
-import { attBossSelect, perubahanUsernameTerbaru, pulangCepatDashboard } from "@/lib/boss";
+import { attBossSelect, cutiDashboard, perubahanUsernameTerbaru, pulangCepatDashboard } from "@/lib/boss";
 import { fmtHHMM, fmtJam, fmtJarak, fmtNama, fmtTanggalPanjang } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Logo } from "@/components/Logo";
@@ -20,6 +20,7 @@ import { ringkasLaporan } from "@/lib/laporan";
 import { ReviewButtons } from "@/components/boss/ReviewButtons";
 import { PerubahanUsernameCard } from "@/components/boss/PerubahanUsernameCard";
 import { PulangCepatCard } from "@/components/boss/PulangCepatCard";
+import { CutiCard } from "@/components/boss/CutiCard";
 import { PulangNote } from "@/components/PulangNote";
 
 // Desain: Ui/BOSS "Dashboard boss" (PC) dan "Beranda boss (HP)".
@@ -29,7 +30,7 @@ export default async function BossDashboard() {
   const now = new Date();
   const today = todayWIB(now);
 
-  const [karyawan, atts, izinHariIni, libur, workday, laporan, gantiUsername, pulang] = await Promise.all([
+  const [karyawan, atts, izinHariIni, libur, workday, laporan, gantiUsername, pulang, cuti] = await Promise.all([
     db.user
       .findMany({
         where: { role: "KARYAWAN", isActive: true },
@@ -51,7 +52,9 @@ export default async function BossDashboard() {
       .then((list) => list.map((l) => ({ ...l, user: { name: fmtNama(l.user.name) } }))),
     perubahanUsernameTerbaru(),
     pulangCepatDashboard(today),
+    cutiDashboard(today, setting.hariKerja),
   ]);
+  const cutiHariIni = new Set(cuti.hariIni.map((c) => c.user.id));
   const pulangBy = new Map(pulang.filter((p) => p.date === today).map((p) => [p.user.id, p]));
 
   const attBy = new Map(atts.map((a) => [a.userId, a]));
@@ -60,18 +63,20 @@ export default async function BossDashboard() {
     .map((u) => {
       const att = attBy.get(u.id);
       const found = izinBy.get(u.id);
+      // Cuti disetujui hari ini (tanpa absen) menang atas izin, sama seperti summarize().
+      const isCuti = workday && !att && cutiHariIni.has(u.id);
       // Izin telat tetap ikut walau sudah absen (alasannya ditampilkan).
-      const izin = found && (!att || found.jenis === "TELAT") ? found : undefined;
+      const izin = !isCuti && found && (!att || found.jenis === "TELAT") ? found : undefined;
       const row: DayRow | null =
         att || isTidakMasuk(izin) || workday
-          ? { date: today, att, izin, kind: workday ? dayKind(today, today, "boss", att, izin) : "libur" }
+          ? { date: today, att, izin, kind: !workday ? "libur" : isCuti ? "cuti" : dayKind(today, today, "boss", att, izin) }
           : null;
       return { u, att, izin, row, pulang: pulangBy.get(u.id) };
     })
-    // Perlu dicek di atas, lalu urut jam masuk, lalu sakit/izin, lalu izin telat yang belum tiba, lalu belum absen.
+    // Perlu dicek di atas, lalu urut jam masuk, lalu sakit/izin/cuti, lalu izin telat yang belum tiba, lalu belum absen.
     .sort((a, b) => {
       const rank = (x: typeof a) =>
-        x.row?.kind === "dicek" ? 0 : x.att ? 1 : isTidakMasuk(x.izin) ? 2 : x.izin ? 3 : 4;
+        x.row?.kind === "dicek" ? 0 : x.att ? 1 : isTidakMasuk(x.izin) || x.row?.kind === "cuti" ? 2 : x.izin ? 3 : 4;
       return rank(a) - rank(b) || (a.att && b.att ? a.att.checkInAt.getTime() - b.att.checkInAt.getTime() : 0);
     });
 
@@ -82,7 +87,7 @@ export default async function BossDashboard() {
   const dicek = rows.filter((r) => r.row?.kind === "dicek").length;
   const izin = workday ? rows.filter((r) => isTidakMasuk(r.izin)).length : 0;
   const izinTelat = workday ? rows.filter((r) => r.izin?.jenis === "TELAT").length : 0;
-  const belum = workday ? rows.filter((r) => !r.att && !isTidakMasuk(r.izin)).length : 0;
+  const belum = workday ? rows.filter((r) => !r.att && !isTidakMasuk(r.izin) && r.row?.kind !== "cuti").length : 0;
   const batasTelat = fmtHHMM(addMinutesHHMM(setting.jamMasuk, setting.toleransiMenit));
   const pct = total ? Math.round((hadir / total) * 100) : 0;
 
@@ -137,6 +142,7 @@ export default async function BossDashboard() {
             </div>
           ))}
         </div>
+        <CutiCard data={cuti} />
         <PulangCepatCard list={pulang} today={today} />
         <PerubahanUsernameCard list={gantiUsername} />
       </div>
@@ -197,9 +203,11 @@ export default async function BossDashboard() {
                             ? `${fmtJam(r.att.checkInAt)} · ${fmtJarak(r.att.checkInDistanceM)}`
                             : isTidakMasuk(r.izin)
                               ? "Tidak masuk"
-                              : r.izin
-                                ? "Belum tiba"
-                                : "Belum ada data"}
+                              : r.row?.kind === "cuti"
+                                ? "Sedang cuti"
+                                : r.izin
+                                  ? "Belum tiba"
+                                  : "Belum ada data"}
                         </div>
                       </div>
                       {r.row ? <BossDayChip row={r.row} setting={setting} short /> : <Chip tone="inactive">Libur</Chip>}
@@ -256,6 +264,13 @@ export default async function BossDashboard() {
         </Card>
 
         <div className="flex min-w-0 flex-col gap-4 lg:flex-[1_1_300px]">
+          {/* ===== Cuti: menunggu, hari ini, mendatang (PC) ===== */}
+          {cuti.menunggu.length + cuti.hariIni.length + cuti.mendatang.length > 0 && (
+            <div className="hidden lg:block">
+              <CutiCard data={cuti} />
+            </div>
+          )}
+
           {/* ===== Permintaan pulang cepat (PC) ===== */}
           {pulang.length > 0 && (
             <div className="hidden lg:block">

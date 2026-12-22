@@ -15,6 +15,7 @@ import { LaporanForm } from "@/components/karyawan/LaporanForm";
 import { KalenderLaporan } from "@/components/karyawan/KalenderLaporan";
 import { LaporanIsi } from "@/components/LaporanIsi";
 import { ringkasLaporan } from "@/lib/laporan";
+import { tanggalCuti } from "@/lib/cuti";
 
 /** `?tanggal=YYYY-MM-DD` yang valid, dibatasi tanggal akun dibuat .. hari ini; selain itu hari ini. */
 function pickTanggal(q: unknown, fromDate: string, today: string) {
@@ -40,7 +41,7 @@ export default async function LaporanPage({ searchParams }: PageProps<"/karyawan
   const lewatBatas = isReportLate(new Date(), setting.batasLaporan);
 
   const key = { userId_date: { userId: me.id, date: tanggal } };
-  const [absen, izin, report, libur, sebelumnya, bulanReports, bulanSakit, bulanLibur] = await Promise.all([
+  const [absen, izin, report, libur, sebelumnya, bulanReports, bulanSakit, bulanLibur, bulanCuti] = await Promise.all([
     db.attendance.findUnique({ where: key, select: { id: true } }),
     db.izin.findUnique({ where: key, select: { jenis: true } }),
     db.progressReport.findUnique({
@@ -57,7 +58,21 @@ export default async function LaporanPage({ searchParams }: PageProps<"/karyawan
     db.progressReport.findMany({ where: { userId: me.id, date: { gte: first, lte: last } }, select: { date: true, isLate: true } }),
     db.izin.findMany({ where: { userId: me.id, jenis: "SAKIT", date: { gte: first, lte: last } }, select: { date: true } }),
     db.hariLibur.findMany({ where: { date: { gte: first, lte: last } }, select: { date: true, keterangan: true } }),
+    // Cuti disetujui yang menyentuh bulan kalender ATAU tanggal terpilih.
+    db.cuti.findMany({
+      where: {
+        userId: me.id,
+        status: "DISETUJUI",
+        OR: [
+          { mulai: { lte: last }, selesai: { gte: first } },
+          { mulai: { lte: tanggal }, selesai: { gte: tanggal } },
+        ],
+      },
+      select: { mulai: true, selesai: true },
+    }),
   ]);
+  const cutiBulan = tanggalCuti(bulanCuti, first, last);
+  const cutiTerpilih = bulanCuti.some((c) => c.mulai <= tanggal && tanggal <= c.selesai) && !absen;
 
   const bulanAda = monthsBetween(firstMonth, today.slice(0, 7)); // terbaru dulu
   const iBulan = bulanAda.indexOf(month);
@@ -69,6 +84,7 @@ export default async function LaporanPage({ searchParams }: PageProps<"/karyawan
       fromDate={fromDate}
       reports={new Map(bulanReports.map((r) => [r.date, r]))}
       sakit={new Set(bulanSakit.map((i) => i.date))}
+      cuti={cutiBulan}
       libur={new Map(bulanLibur.map((l) => [l.date, l.keterangan]))}
       hariKerja={setting.hariKerja}
       prev={bulanAda[iBulan + 1]}
@@ -81,7 +97,9 @@ export default async function LaporanPage({ searchParams }: PageProps<"/karyawan
     ? `Hari libur: ${libur.keterangan}. Tidak ada laporan.`
     : !isWorkWeekday(tanggal, setting.hariKerja)
       ? "Bukan hari kerja. Tidak ada laporan."
-      : izin?.jenis === "SAKIT"
+      : cutiTerpilih
+        ? "Kamu cuti di tanggal ini, tidak perlu mengisi laporan."
+        : izin?.jenis === "SAKIT"
         ? "Kamu tercatat sakit, tidak perlu mengisi laporan."
         : absen || izin
           ? "Kamu tidak mengirim laporan di tanggal ini."
@@ -122,8 +140,14 @@ export default async function LaporanPage({ searchParams }: PageProps<"/karyawan
               </div>
             )}
             <LaporanForm
-              disabled={!bisaLaporan(Boolean(absen), izin)}
-              disabledMsg={izin?.jenis === "SAKIT" ? "Kamu tercatat sakit hari ini, tidak perlu mengisi laporan" : undefined}
+              disabled={cutiTerpilih || !bisaLaporan(Boolean(absen), izin)}
+              disabledMsg={
+                cutiTerpilih
+                  ? "Kamu sedang cuti hari ini, tidak perlu mengisi laporan"
+                  : izin?.jenis === "SAKIT"
+                    ? "Kamu tercatat sakit hari ini, tidak perlu mengisi laporan"
+                    : undefined
+              }
               locked={Boolean(report) && lewatBatas}
               batas={batas}
               initial={report ?? undefined}

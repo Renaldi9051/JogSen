@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { fmtHariTanggal, fmtHHMM, fmtJam } from "@/lib/format";
-import { STATUS_PULANG } from "@/lib/pulang";
+import { STATUS_PENGAJUAN } from "@/lib/pulang";
 import type { pulangCepatDashboard } from "@/lib/boss";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
@@ -20,7 +20,7 @@ export function PulangCepatCard({ list, today }: { list: Item[]; today: string }
       </div>
       <ul>
         {list.map((p) => {
-          const st = STATUS_PULANG[p.status];
+          const st = STATUS_PENGAJUAN[p.status];
           const jam = fmtHHMM(p.jam);
           return (
             <li key={p.id} className="flex flex-col gap-1.5 border-b border-divider py-3 first:pt-0 last:border-b-0 last:pb-0">

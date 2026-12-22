@@ -1,10 +1,11 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { izinSelect, summarize, type Summary } from "@/lib/rekap";
-import { hitungInfoHariKerja, monthRange, todayWIB } from "@/lib/time";
+import { hitungInfoHariKerja, monthRange, todayWIB, weekdayOf } from "@/lib/time";
 import { fmtNama } from "@/lib/format";
 import { workDaysBetween } from "@/lib/workday";
 import { pulangSelect } from "@/lib/pulang";
+import { cutiSelect, tanggalCuti } from "@/lib/cuti";
 
 // Data untuk halaman boss. Semua hitungan hadir / telat / tidak hadir / persen
 // lewat summarize() di lib/rekap.ts, fungsi yang SAMA dengan riwayat karyawan
@@ -66,14 +67,16 @@ export async function rekapRange(from: string, to: string, hariKerja: number[], 
     return u.isActive || (u.deactivatedAt ? todayWIB(u.deactivatedAt) >= from : false);
   });
   const where = { date: { gte: from, lte: to }, userId: { in: ikut.map((u) => u.id) } };
-  const [attendances, izin, workDays, workDaysBulan] = await Promise.all([
+  const [attendances, izin, workDays, workDaysBulan, cuti] = await Promise.all([
     db.attendance.findMany({ where, select: attBossSelect }),
     db.izin.findMany({ where, select: { ...izinSelect, userId: true } }),
     workDaysBetween(from, end, hariKerja),
     workDaysBetween(from, to, hariKerja),
+    db.cuti.findMany({ where: cutiDisetujuiWhere(from, to, where.userId), select: { userId: true, mulai: true, selesai: true } }),
   ]);
   const byUser = Map.groupBy(attendances, (a) => a.userId);
   const izinByUser = Map.groupBy(izin, (i) => i.userId);
+  const cutiByUser = Map.groupBy(cuti, (c) => c.userId);
   const rows = ikut.map((u) => ({
     user: { ...u, name: fmtNama(u.name) },
     summary: summarize({
@@ -81,6 +84,7 @@ export async function rekapRange(from: string, to: string, hariKerja: number[], 
       izin: izinByUser.get(u.id) ?? [],
       workDays,
       workDaysBulan,
+      cuti: tanggalCuti(cutiByUser.get(u.id) ?? [], from, to),
       sampai: tanggalNonaktif(u),
       fromDate: todayWIB(u.createdAt),
       today: endFor(u, today),
@@ -113,29 +117,31 @@ export async function rekapBulan(month: string, hariKerja: number[], today = tod
   };
 }
 
-/** Senin minggu ini (WIB). */
 /** Ringkasan satu karyawan untuk satu bulan (detail karyawan). */
 export async function rekapKaryawanBulan(u: KaryawanRow, month: string, hariKerja: number[], today = todayWIB()) {
   const { first, last } = monthRange(month);
   const end = last < today ? last : today;
   const range = { userId: u.id, date: { gte: first, lte: last } };
-  const [attendances, izin, workDays, workDaysBulan] = await Promise.all([
+  const [attendances, izin, workDays, workDaysBulan, cuti] = await Promise.all([
     db.attendance.findMany({ where: range, select: attBossSelect }),
     db.izin.findMany({ where: range, select: izinSelect }),
     workDaysBetween(first, end, hariKerja),
     workDaysBetween(first, last, hariKerja),
+    db.cuti.findMany({ where: cutiDisetujuiWhere(first, last, u.id), select: { mulai: true, selesai: true } }),
   ]);
+  const tanggal = tanggalCuti(cuti, first, last);
   const summary = summarize({
     attendances,
     izin,
     workDays,
     workDaysBulan,
+    cuti: tanggal,
     sampai: tanggalNonaktif(u),
     fromDate: todayWIB(u.createdAt),
     today: endFor(u, today),
     view: "boss",
   });
-  return { summary, attendances };
+  return { summary, attendances, cuti: tanggal };
 }
 
 /** Lama perubahan username karyawan ditampilkan ke boss (dashboard + label "dulu @..."). */
@@ -166,4 +172,39 @@ export async function pulangCepatDashboard(today: string) {
   return list
     .map((p) => ({ ...p, user: { ...p.user, name: fmtNama(p.user.name) } }))
     .sort((a, b) => Number(b.status === "MENUNGGU") - Number(a.status === "MENUNGGU"));
+}
+
+/** Filter cuti DISETUJUI yang menyentuh rentang `from`..`to`. */
+export function cutiDisetujuiWhere(from: string, to: string, userId: string | { in: string[] }) {
+  return { userId, status: "DISETUJUI" as const, mulai: { lte: to }, selesai: { gte: from } };
+}
+
+/**
+ * Kotak Cuti di dashboard boss (22 Des 2026): pengajuan yang menunggu, cuti hari ini,
+ * dan cuti mendatang yang sudah disetujui. Hanya akun aktif. Jumlah hari kerja tiap
+ * cuti dihitung ulang dari Setting + HariLibur (dinamis).
+ */
+export async function cutiDashboard(today: string, hariKerja: number[]) {
+  const list = await db.cuti.findMany({
+    where: {
+      user: { isActive: true },
+      OR: [{ status: "MENUNGGU", selesai: { gte: today } }, { status: "DISETUJUI", selesai: { gte: today } }],
+    },
+    orderBy: [{ mulai: "asc" }, { createdAt: "asc" }],
+    take: 40,
+    select: { ...cutiSelect, user: { select: { id: true, name: true } } },
+  });
+  const libur = new Set(
+    (await db.hariLibur.findMany({ where: { date: { gte: today } }, select: { date: true } })).map((l) => l.date),
+  );
+  const items = list.map((c) => ({
+    ...c,
+    user: { ...c.user, name: fmtNama(c.user.name) },
+    hariKerja: [...tanggalCuti([c], c.mulai, c.selesai)].filter((d) => hariKerja.includes(weekdayOf(d)) && !libur.has(d)).length,
+  }));
+  return {
+    menunggu: items.filter((c) => c.status === "MENUNGGU"),
+    hariIni: items.filter((c) => c.status === "DISETUJUI" && c.mulai <= today),
+    mendatang: items.filter((c) => c.status === "DISETUJUI" && c.mulai > today),
+  };
 }

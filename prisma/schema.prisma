@@ -40,6 +40,7 @@ model User {
   izin                Izin[]
   perubahanUsername   PerubahanUsername[]
   pulangCepat         PulangCepat[]
+  cuti                Cuti[]
 }
 
 model Attendance {
@@ -141,7 +142,8 @@ model PerubahanUsername {
   @@index([userId])
 }
 
-enum StatusPulang {
+/// Status pengajuan karyawan yang diputuskan boss (pulang cepat, cuti).
+enum StatusPengajuan {
   MENUNGGU
   DISETUJUI
   DITOLAK
@@ -150,17 +152,36 @@ enum StatusPulang {
 /// Permintaan pulang cepat (22 Des 2026). Diajukan karyawan yang sudah absen hari itu,
 /// diputuskan boss. Hanya keterangan: tidak mengubah hitungan hadir di rekap.
 model PulangCepat {
-  id           String       @id @default(cuid())
+  id           String          @id @default(cuid())
   userId       String
-  user         User         @relation(fields: [userId], references: [id])
+  user         User            @relation(fields: [userId], references: [id])
   date         String // "YYYY-MM-DD" versi WIB
   jam          String // "HH:mm" WIB, rencana jam pulang
   alasan       String
-  status       StatusPulang @default(MENUNGGU)
-  createdAt    DateTime     @default(now()) @db.Timestamptz
-  diputuskanAt DateTime?    @db.Timestamptz
+  status       StatusPengajuan @default(MENUNGGU)
+  createdAt    DateTime        @default(now()) @db.Timestamptz
+  diputuskanAt DateTime?       @db.Timestamptz
 
   @@unique([userId, date]) // satu permintaan per hari
   @@index([date])
   @@index([status])
+}
+
+/// Cuti (22 Des 2026). Diajukan karyawan untuk rentang tanggal, diputuskan boss.
+/// Hari kerja dalam cuti yang DISETUJUI tampil "Cuti" dan dikeluarkan dari pembagi
+/// persentase kehadiran. Tanpa jatah. Bisa dibatalkan karyawan selama masih menunggu.
+model Cuti {
+  id           String          @id @default(cuid())
+  userId       String
+  user         User            @relation(fields: [userId], references: [id])
+  mulai        String // "YYYY-MM-DD" versi WIB
+  selesai      String // "YYYY-MM-DD" versi WIB, inklusif
+  alasan       String
+  status       StatusPengajuan @default(MENUNGGU)
+  createdAt    DateTime        @default(now()) @db.Timestamptz
+  diputuskanAt DateTime?       @db.Timestamptz
+
+  @@index([userId, mulai])
+  @@index([status])
+  @@index([selesai])
 }
