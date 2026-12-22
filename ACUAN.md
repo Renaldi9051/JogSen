@@ -881,6 +881,11 @@ Keputusan pemilik: perlu persetujuan boss, tidak mengurangi persen, tanpa jatah,
 - **Tampil di**: Absen Hari Ini dashboard (chip Cuti), kolom **Cuti** di Rekap Absen (jumlah hari kerja cuti bulan itu, termasuk yang akan datang) dan Excel bulanan, detail karyawan (batang "Cuti", kotak "Cuti N hari kerja di <bulan>" berisi periode + status di atas kalender, sel kalender warna teal "Cuti"/"C" termasuk tanggal mendatang, kartu Hari Kerja "di luar N hari cuti"), Excel per karyawan (status Cuti + baris "Cuti (hari kerja)"), beranda dan Riwayat karyawan (angka Cuti), kalender laporan karyawan. Warna teal (`cuti-bg` / `cuti-fg`, batang `bar-cuti`). Tidak ada di desain `Ui/`.
 - Ikut terhapus saat akun karyawan dihapus.
 
+### Kalender Kehadiran: pilih bulan dan tanggal akun dibuat (22 Des 2026)
+
+- Kalender di detail karyawan punya bulan sendiri (`?kal=YYYY-MM`), terpisah dari `?bulan=` halaman: panah + pilihan **bulan** dan **tahun** (`components/boss/KalenderNav.tsx`). Rentang: bulan akun dibuat sampai **12 bulan ke depan**, jadi cuti/libur yang akan datang bisa dilihat (mis. cuti 23 Des – 3 Jan). Ringkasan, absen harian, dan laporan tetap mengikuti pilihan bulan di atas halaman; ganti bulan halaman mengembalikan kalender ke bulan itu. Kotak cuti di atas kalender mengikuti bulan kalender.
+- Keterangan **"Akun dibuat <tanggal> pukul <jam> WIB"** (plus tanggal nonaktif kalau ada) di atas kalender. Sel tanggal akun dibuat diberi pil "Akun dibuat" (HP: titik oranye), tanggal nonaktif pil "Nonaktif". Tanggal sebelum akun dibuat / setelah nonaktif tampil pudar bergaris putus-putus ("Di luar masa akun").
+
 ### Catatan terbuka
 
 - **Hitungan "Telat N menit"**: belum diputuskan. Sementara dihitung dari batas jam masuk + toleransi (masuk 08.27, batas 08.15 = "Telat 12 menit"). Logikanya hanya ada di satu fungsi, `lateMinutes()` di `lib/time.ts`. Status telat (`isLate`) tidak terpengaruh.
