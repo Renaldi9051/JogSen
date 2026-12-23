@@ -23,6 +23,11 @@ export function BossNotifListener() {
     const es = new EventSource("/api/notif/stream");
     es.addEventListener("ubah", triggerRefresh);
 
+    // Polling pengaman 15 detik saat tab aktif (jika Nginx lama mem-buffer SSE).
+    const pollTimer = setInterval(() => {
+      if (!closed && document.visibilityState === "visible") triggerRefresh();
+    }, 15_000);
+
     const onVisible = () => {
       if (document.visibilityState === "visible") triggerRefresh();
     };
@@ -30,6 +35,7 @@ export function BossNotifListener() {
 
     return () => {
       closed = true;
+      clearInterval(pollTimer);
       if (timerRef.current) clearTimeout(timerRef.current);
       es.close();
       document.removeEventListener("visibilitychange", onVisible);

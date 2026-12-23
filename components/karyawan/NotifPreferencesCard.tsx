@@ -1,6 +1,6 @@
 "use client";
 import { useNotif } from "./NotifCenter";
-import { playNotifSound, unlockNotifAudio } from "@/lib/notif-sound";
+import { playNotifSound } from "@/lib/notif-sound";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Field";
@@ -44,11 +44,11 @@ export function NotifPreferencesCard() {
           {soundEnabled ? <VolumeOnIcon size={18} /> : <VolumeOffIcon size={18} />}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold text-ink">Suara notifikasi</div>
+          <div className="text-sm font-semibold text-ink">Suara notifikasi di web</div>
           <p className="text-xs leading-relaxed text-muted">
             {soundEnabled
-              ? "Bunyi khas JogSen diputar saat ada pengumuman atau panggilan masuk."
-              : "Suara dimatikan di perangkat ini."}
+              ? "Nada khas JogSen untuk PC atau saat notifikasi HP belum diaktifkan. Jika Notifikasi HP aktif, HP otomatis memakai saluran nada notifikasi perangkat (bukan media)."
+              : "Suara di dalam web dimatikan di perangkat ini."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -57,7 +57,6 @@ export function NotifPreferencesCard() {
               variant="outline"
               size="sm"
               onClick={() => {
-                unlockNotifAudio();
                 playNotifSound("PANGGILAN");
               }}
               title="Dengarkan bunyi panggilan ciri khas JogSen"

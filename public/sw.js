@@ -24,7 +24,7 @@ self.addEventListener("push", (event) => {
 
   event.waitUntil(
     (async () => {
-      // Kirim sinyal ke tab JogSen yang masih terbuka (walau di background) supaya data & bunyi khas JogSen ikut terpicu.
+      // Kirim sinyal ke tab JogSen yang masih terbuka (walau di background) supaya daftar & popup langsung ter-update.
       const openClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const c of openClients) {
         if (c.url.startsWith(self.location.origin)) {
@@ -32,13 +32,8 @@ self.addEventListener("push", (event) => {
         }
       }
 
-      // Kalau pengumuman biasa dan tab JogSen sedang aktif & fokus di layar,
-      // popup + suara di dalam web sudah muncul; hindari duplikasi banner sistem.
-      if (!urgent) {
-        const hasFocused = openClients.some((c) => c.focused && c.visibilityState === "visible");
-        if (hasFocused) return;
-      }
-
+      // Selalu tampilkan notifikasi sistem (silent: false) dengan tag konsisten agar di HP Android/iOS
+      // berbunyi lewat saluran nada NOTIFIKASI perangkat (bukan volume Media).
       await self.registration.showNotification(title, {
         body,
         icon: "/pwa-icon-192.png",

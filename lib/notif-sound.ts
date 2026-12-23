@@ -1,13 +1,139 @@
 "use client";
 import type { JenisPengumumanDTO } from "@/lib/notif-types";
 
-// Bunyi ciri khas JogSen lewat Web Audio API (tanpa file MP3 eksternal).
-// Memakai DynamicsCompressorNode agar terdengar lantang & jernih di speaker HP tanpa pecah/clipping.
+// Pengaturan notifikasi & bunyi ciri khas JogSen.
+// Memakai WAV PCM in-memory + HTMLAudioElement sebagai jalur utama agar 100% jalan
+// di iPhone/iOS Safari (termasuk tombol Tes bunyi & saat AudioContext suspended),
+// dengan fallback Web Audio API yang menunggu ctx.resume().
 const SOUND_KEY = "jogsen:notif-sound";
 const POPUP_KEY = "jogsen:notif-popup";
 
+const SAMPLE_RATE = 22050;
+const wavUrlCache: Partial<Record<JenisPengumumanDTO, string>> = {};
+let sharedAudioEl: HTMLAudioElement | null = null;
 let sharedCtx: AudioContext | null = null;
 let sharedOut: AudioNode | null = null;
+
+/** Deteksi kasar perangkat HP/tablet (Android / iOS). */
+export function isMobileDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  return (
+    /Android|iPhone|iPad|iPod|Mobile/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
+}
+
+/** Atur iOS 17+ AudioSession ke playback agar tombol Tes bunyi di iPhone tidak terbungkam mode ambient. */
+function configureIosAudioSession() {
+  if (typeof navigator === "undefined") return;
+  const nav = navigator as unknown as { audioSession?: { type: string } };
+  if (nav.audioSession) {
+    try {
+      nav.audioSession.type = "playback";
+    } catch {
+      // Abaikan kalau browser menolak pengubahan audioSession.
+    }
+  }
+}
+
+type NoteSpec = { freq: number; start: number; duration: number; gain: number; bright?: boolean };
+
+const NOTES_PENGUMUMAN: NoteSpec[] = [
+  { freq: 587.33, start: 0.0, duration: 0.22, gain: 0.34, bright: false },
+  { freq: 739.99, start: 0.11, duration: 0.24, gain: 0.36, bright: false },
+  { freq: 880.0, start: 0.22, duration: 0.28, gain: 0.38, bright: false },
+  { freq: 1174.66, start: 0.34, duration: 0.52, gain: 0.42, bright: true },
+];
+
+const NOTES_PANGGILAN: NoteSpec[] = [
+  { freq: 739.99, start: 0.0, duration: 0.2, gain: 0.42, bright: true },
+  { freq: 880.0, start: 0.11, duration: 0.22, gain: 0.44, bright: true },
+  { freq: 1174.66, start: 0.22, duration: 0.38, gain: 0.48, bright: true },
+  { freq: 739.99, start: 0.64, duration: 0.2, gain: 0.45, bright: true },
+  { freq: 880.0, start: 0.75, duration: 0.22, gain: 0.48, bright: true },
+  { freq: 1318.51, start: 0.86, duration: 0.5, gain: 0.52, bright: true },
+];
+
+/** Bangun buffer WAV 16-bit PCM mono untuk nada khas JogSen (dipakai HTMLAudioElement di iOS/Android/PC). */
+function buildJogsenWavUrl(jenis: JenisPengumumanDTO): string {
+  const cached = wavUrlCache[jenis];
+  if (cached) return cached;
+
+  const notes = jenis === "PANGGILAN" ? NOTES_PANGGILAN : NOTES_PENGUMUMAN;
+  const totalSec = jenis === "PANGGILAN" ? 1.45 : 0.95;
+  const numSamples = Math.ceil(totalSec * SAMPLE_RATE);
+  const mix = new Float32Array(numSamples);
+
+  for (const n of notes) {
+    const startIdx = Math.floor(n.start * SAMPLE_RATE);
+    const lenSamples = Math.floor(n.duration * SAMPLE_RATE);
+    const attackSamples = Math.max(1, Math.floor(0.012 * SAMPLE_RATE));
+    const overtoneMult = n.bright ? 2.004 : 2.0;
+    const overtoneAmt = n.bright ? 0.28 : 0.16;
+
+    for (let i = 0; i < lenSamples; i++) {
+      const idx = startIdx + i;
+      if (idx >= numSamples) break;
+      const t = i / SAMPLE_RATE;
+
+      // Envelope cepat di awal lalu meluruh lembut seperti lonceng hangat.
+      const env =
+        i < attackSamples
+          ? i / attackSamples
+          : Math.exp(-4.2 * ((i - attackSamples) / Math.max(1, lenSamples - attackSamples)));
+
+      const phase = 2 * Math.PI * n.freq * t;
+      // Gelombang segitiga halus + sine fundamental + harmonik oktaf.
+      const tri = (2 / Math.PI) * Math.asin(Math.sin(phase));
+      const sample = (0.65 * tri + 0.55 * Math.sin(phase) + overtoneAmt * Math.sin(phase * overtoneMult)) * env * n.gain;
+      mix[idx] += sample;
+    }
+  }
+
+  // Soft limiter supaya lantang & jernih di speaker HP tanpa clipping.
+  const buffer = new ArrayBuffer(44 + numSamples * 2);
+  const view = new DataView(buffer);
+  const writeStr = (offset: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+  };
+
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + numSamples * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // Mono
+  view.setUint32(24, SAMPLE_RATE, true);
+  view.setUint32(28, SAMPLE_RATE * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, numSamples * 2, true);
+
+  for (let i = 0; i < numSamples; i++) {
+    const limited = Math.tanh(mix[i] * 1.35);
+    const s16 = Math.max(-32768, Math.min(32767, Math.round(limited * 32767)));
+    view.setInt16(44 + i * 2, s16, true);
+  }
+
+  const blob = new Blob([buffer], { type: "audio/wav" });
+  const url = URL.createObjectURL(blob);
+  wavUrlCache[jenis] = url;
+  return url;
+}
+
+function getSharedAudio(): HTMLAudioElement | null {
+  if (typeof window === "undefined" || typeof Audio === "undefined") return null;
+  if (!sharedAudioEl) {
+    const el = new Audio();
+    el.preload = "auto";
+    el.setAttribute("playsinline", "true");
+    sharedAudioEl = el;
+  }
+  return sharedAudioEl;
+}
 
 function getAudioOutput(): { ctx: AudioContext; out: AudioNode } | null {
   if (typeof window === "undefined") return null;
@@ -78,69 +204,68 @@ export function writePopupEnabled(enabled: boolean) {
 }
 
 export function unlockNotifAudio() {
+  configureIosAudioSession();
   const audio = getAudioOutput();
-  if (!audio || audio.ctx.state !== "suspended") return;
-  audio.ctx.resume().catch(() => {
-    // Browser masih menahan audio sampai ada interaksi user.
-  });
+  if (audio && audio.ctx.state === "suspended") {
+    audio.ctx.resume().catch(() => {});
+  }
 }
 
-/**
- * Satu nada "warm bell" khas JogSen: perpaduan sine fundamental (badan hangat),
- * triangle tipis (tajam di speaker HP kecil), dan harmonik oktaf lembut.
- */
-function jogsenNote(
-  ctx: AudioContext,
-  out: AudioNode,
-  freq: number,
-  startOffset: number,
-  duration: number,
-  gainPeak: number,
-  bright = false,
-) {
-  const t0 = ctx.currentTime + startOffset;
+function playViaWebAudio(jenis: JenisPengumumanDTO) {
+  const audio = getAudioOutput();
+  if (!audio) return;
+  const { ctx, out } = audio;
 
-  const env = ctx.createGain();
-  env.gain.setValueAtTime(0.0001, t0);
-  env.gain.linearRampToValueAtTime(gainPeak, t0 + 0.012);
-  env.gain.exponentialRampToValueAtTime(gainPeak * 0.42, t0 + duration * 0.35);
-  env.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-  env.connect(out);
+  const schedule = () => {
+    const notes = jenis === "PANGGILAN" ? NOTES_PANGGILAN : NOTES_PENGUMUMAN;
+    for (const n of notes) {
+      const t0 = ctx.currentTime + n.start;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(n.gain, t0 + 0.012);
+      env.gain.exponentialRampToValueAtTime(n.gain * 0.42, t0 + n.duration * 0.35);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + n.duration);
+      env.connect(out);
 
-  // Nada utama bulat & lantang.
-  const main = ctx.createOscillator();
-  main.type = "triangle";
-  main.frequency.setValueAtTime(freq, t0);
-  const mainGain = ctx.createGain();
-  mainGain.gain.setValueAtTime(0.75, t0);
-  main.connect(mainGain);
-  mainGain.connect(env);
+      const main = ctx.createOscillator();
+      main.type = "triangle";
+      main.frequency.setValueAtTime(n.freq, t0);
+      const mainGain = ctx.createGain();
+      mainGain.gain.setValueAtTime(0.75, t0);
+      main.connect(mainGain);
+      mainGain.connect(env);
 
-  // Sub-layer sine supaya terasa hangat, tidak cempreng.
-  const body = ctx.createOscillator();
-  body.type = "sine";
-  body.frequency.setValueAtTime(freq, t0);
-  const bodyGain = ctx.createGain();
-  bodyGain.gain.setValueAtTime(0.55, t0);
-  body.connect(bodyGain);
-  bodyGain.connect(env);
+      const body = ctx.createOscillator();
+      body.type = "sine";
+      body.frequency.setValueAtTime(n.freq, t0);
+      const bodyGain = ctx.createGain();
+      bodyGain.gain.setValueAtTime(0.55, t0);
+      body.connect(bodyGain);
+      bodyGain.connect(env);
 
-  // Harmonik lonceng (oktaf atas, atau +12 semitone + sedikit detune untuk Panggilan).
-  const overtone = ctx.createOscillator();
-  overtone.type = "sine";
-  overtone.frequency.setValueAtTime(freq * (bright ? 2.004 : 2), t0);
-  const overtoneGain = ctx.createGain();
-  overtoneGain.gain.setValueAtTime(bright ? 0.28 : 0.16, t0);
-  overtone.connect(overtoneGain);
-  overtoneGain.connect(env);
+      const overtone = ctx.createOscillator();
+      overtone.type = "sine";
+      overtone.frequency.setValueAtTime(n.freq * (n.bright ? 2.004 : 2), t0);
+      const overtoneGain = ctx.createGain();
+      overtoneGain.gain.setValueAtTime(n.bright ? 0.28 : 0.16, t0);
+      overtone.connect(overtoneGain);
+      overtoneGain.connect(env);
 
-  main.start(t0);
-  body.start(t0);
-  overtone.start(t0);
-  const stopAt = t0 + duration + 0.03;
-  main.stop(stopAt);
-  body.stop(stopAt);
-  overtone.stop(stopAt);
+      main.start(t0);
+      body.start(t0);
+      overtone.start(t0);
+      const stopAt = t0 + n.duration + 0.03;
+      main.stop(stopAt);
+      body.stop(stopAt);
+      overtone.stop(stopAt);
+    }
+  };
+
+  if (ctx.state === "suspended") {
+    ctx.resume().then(schedule).catch(() => {});
+  } else {
+    schedule();
+  }
 }
 
 /** Getar singkat di HP Android (browser yang mendukung Vibration API). */
@@ -154,37 +279,33 @@ export function vibrateNotif(jenis: JenisPengumumanDTO) {
 }
 
 /**
- * Mainkan bunyi ciri khas JogSen; aman dipanggil walau autoplay diblokir browser.
- * - PENGUMUMAN: motif hangat 4 nada (D5–F#5–A5–D6) ala "Jog-Sen" yang ramah namun lantang.
- * - PANGGILAN: dua kali panggilan tegas 3 nada tinggi (F#5–A5–D6, jeda, F#5–A5–E6) agar langsung terdengar di kantor.
+ * Mainkan bunyi ciri khas JogSen lewat HTMLAudioElement WAV (paling andal di iOS Safari & Android),
+ * dengan fallback Web Audio API yang menunggu `ctx.resume()`.
  */
 export function playNotifSound(jenis: JenisPengumumanDTO) {
   try {
-    const audio = getAudioOutput();
-    if (!audio) return;
-    const { ctx, out } = audio;
-    if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
+    configureIosAudioSession();
+    const el = getSharedAudio();
+    if (el) {
+      const url = buildJogsenWavUrl(jenis);
+      el.pause();
+      if (el.src !== url) el.src = url;
+      el.currentTime = 0;
+      el.volume = 1;
+      const p = el.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          playViaWebAudio(jenis);
+        });
+      }
+      return;
     }
-
-    if (jenis === "PANGGILAN") {
-      // Pulsa 1: F#5 -> A5 -> D6
-      jogsenNote(ctx, out, 739.99, 0.0, 0.2, 0.42, true);
-      jogsenNote(ctx, out, 880.0, 0.11, 0.22, 0.44, true);
-      jogsenNote(ctx, out, 1174.66, 0.22, 0.38, 0.48, true);
-
-      // Pulsa 2 (sedikit lebih tinggi di nada akhir sebagai ciri khas panggilan JogSen): F#5 -> A5 -> E6
-      jogsenNote(ctx, out, 739.99, 0.64, 0.2, 0.45, true);
-      jogsenNote(ctx, out, 880.0, 0.75, 0.22, 0.48, true);
-      jogsenNote(ctx, out, 1318.51, 0.86, 0.5, 0.52, true);
-    } else {
-      // Motif hangat khas JogSen: D5 -> F#5 -> A5 -> D6
-      jogsenNote(ctx, out, 587.33, 0.0, 0.22, 0.34, false);
-      jogsenNote(ctx, out, 739.99, 0.11, 0.24, 0.36, false);
-      jogsenNote(ctx, out, 880.0, 0.22, 0.28, 0.38, false);
-      jogsenNote(ctx, out, 1174.66, 0.34, 0.52, 0.42, true);
-    }
+    playViaWebAudio(jenis);
   } catch {
-    // Abaikan kalau AudioContext diblokir / tidak didukung.
+    try {
+      playViaWebAudio(jenis);
+    } catch {
+      // Abaikan kalau audio diblokir browser.
+    }
   }
 }

@@ -14,6 +14,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { tandaiNotifDibaca, tandaiSemuaNotifDibaca } from "@/app/actions/pengumuman";
 import {
+  isMobileDevice,
   playNotifSound,
   readPopupEnabled,
   readSoundEnabled,
@@ -215,16 +216,53 @@ export function NotifProvider({ initial, children }: { initial: NotifSnapshot; c
       if (freshUnread.length > 0) {
         const hasCall = freshUnread.some((i) => i.jenis === "PANGGILAN");
         const newest = freshUnread[0];
+        const jenis = hasCall ? "PANGGILAN" : "PENGUMUMAN";
         setLiveAnnouncement(
           hasCall
             ? "Panggilan baru dari boss"
             : `Pengumuman baru: ${newest.judul}`,
         );
-        if (soundEnabledRef.current) {
-          const jenis = hasCall ? "PANGGILAN" : "PENGUMUMAN";
+
+        const mobile = isMobileDevice();
+        const canOsNotif =
+          typeof Notification !== "undefined" &&
+          Notification.permission === "granted" &&
+          "serviceWorker" in navigator;
+
+        if (mobile && canOsNotif) {
+          // Di HP yang sudah mengizinkan notifikasi sistem, utamakan saluran NOTIFIKASI HP (bukan volume Media).
+          // Jika perangkat belum berlangganan Web Push (mis. mode lokal saat FCM diblokir), tampilkan notif sistem lokal.
+          void navigator.serviceWorker.ready
+            .then(async (reg) => {
+              const sub = await reg.pushManager?.getSubscription().catch(() => null);
+              if (!sub) {
+                const tag = `${newest.jenis === "PANGGILAN" ? "panggilan" : "pengumuman"}-${newest.pengumumanId}`;
+                await reg.showNotification(newest.judul, {
+                  body:
+                    newest.isi ||
+                    (newest.jenis === "PANGGILAN"
+                      ? "Nama kamu sedang dipanggil oleh boss. Segera merespons atau temui boss."
+                      : "Ada pengumuman baru dari boss."),
+                  icon: "/pwa-icon-192.png",
+                  badge: "/pwa-badge-96.png",
+                  tag,
+                  silent: false,
+                  data: { url: "/karyawan/notifikasi", notifId: newest.pengumumanId },
+                });
+              }
+            })
+            .catch(() => {
+              // Fallback terakhir jika Service Worker lokal gagal: putar nada web bila suara aktif.
+              if (soundEnabledRef.current) {
+                playNotifSound(jenis);
+                vibrateNotif(jenis);
+              }
+            });
+        } else if (soundEnabledRef.current) {
           playNotifSound(jenis);
           vibrateNotif(jenis);
         }
+
         // Pastikan notif yang benar-benar baru tidak tertahan oleh status tutup sementara.
         setDismissedCalls((prev) => {
           const next = new Set(prev);
@@ -244,28 +282,15 @@ export function NotifProvider({ initial, children }: { initial: NotifSnapshot; c
     }
   }, []);
 
-  // Koneksi SSE real-time + reconnect + fallback polling saat terputus.
+  // Koneksi SSE real-time + polling pengaman 10 detik saat tab aktif
+  // (menjamin notif tetap masuk di mobile & di balik Nginx lama tanpa proxy_buffering off).
   useEffect(() => {
     let closed = false;
-    let pollTimer: ReturnType<typeof setInterval> | null = null;
-    const stopPoll = () => {
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-    };
-    const startPoll = () => {
-      if (pollTimer) return;
-      pollTimer = setInterval(() => {
-        if (document.visibilityState === "visible") void refresh();
-      }, 30_000);
-    };
 
     const es = new EventSource("/api/notif/stream");
     es.addEventListener("ready", () => {
       if (closed) return;
       setConnected(true);
-      stopPoll();
       void refresh();
     });
     es.addEventListener("baru", () => {
@@ -277,25 +302,33 @@ export function NotifProvider({ initial, children }: { initial: NotifSnapshot; c
     es.onerror = () => {
       if (closed) return;
       setConnected(false);
-      startPoll();
     };
+
+    const pollTimer = setInterval(() => {
+      if (!closed && document.visibilityState === "visible") void refresh();
+    }, 10_000);
 
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };
+    const onFocus = () => void refresh();
     const onOnline = () => void refresh();
     const onSwMessage = (e: MessageEvent) => {
       if (e.data && e.data.type === "JOGSEN_PUSH") void refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("pageshow", onFocus);
     window.addEventListener("online", onOnline);
     navigator.serviceWorker?.addEventListener("message", onSwMessage);
 
     return () => {
       closed = true;
-      stopPoll();
+      clearInterval(pollTimer);
       es.close();
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pageshow", onFocus);
       window.removeEventListener("online", onOnline);
       navigator.serviceWorker?.removeEventListener("message", onSwMessage);
     };
