@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { hapusPengumuman } from "@/app/actions/pengumuman";
+import { hapusPengumuman, hapusSemuaPengumuman } from "@/app/actions/pengumuman";
 import type { PengumumanBossItem } from "@/lib/pengumuman";
 import { fmtTanggalJam } from "@/lib/format";
 import { Card } from "@/components/ui/Card";
@@ -51,7 +51,40 @@ export function PengumumanHistory({ list }: { list: PengumumanBossItem[] }) {
             );
           })}
         </div>
-        <span className="text-xs text-muted tabular-nums">{filtered.length} riwayat</span>
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs text-muted tabular-nums">{filtered.length} riwayat</span>
+          {filtered.length > 0 && (
+            <ConfirmButton
+              trigger={
+                <>
+                  <TrashIcon size={15} />
+                  Hapus semua
+                </>
+              }
+              triggerClassName={buttonClass("danger", "sm")}
+              title={
+                filter === "PENGUMUMAN"
+                  ? "Hapus semua pengumuman?"
+                  : filter === "PANGGILAN"
+                    ? "Hapus semua panggilan?"
+                    : "Hapus semua riwayat?"
+              }
+              confirmLabel="Ya, hapus semua"
+              danger
+              action={() => hapusSemuaPengumuman(filter === "semua" ? undefined : filter)}
+            >
+              <p>
+                Sebanyak <strong>{filtered.length}</strong>{" "}
+                {filter === "PENGUMUMAN"
+                  ? "pengumuman"
+                  : filter === "PANGGILAN"
+                    ? "panggilan"
+                    : "riwayat pengumuman & panggilan"}{" "}
+                beserta notifikasi di semua karyawan penerima akan dihapus permanen.
+              </p>
+            </ConfirmButton>
+          )}
+        </div>
       </div>
 
       {filtered.length === 0 ? (

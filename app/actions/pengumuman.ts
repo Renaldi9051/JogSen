@@ -140,6 +140,32 @@ export async function hapusPengumuman(id: string): Promise<ActionResult> {
   return { ok: true, msg: "Berhasil dihapus" };
 }
 
+/** Boss menghapus semua riwayat pengumuman/panggilan (atau sesuai filter jenis) beserta notifikasi penerimanya. */
+export async function hapusSemuaPengumuman(jenis?: "PENGUMUMAN" | "PANGGILAN"): Promise<ActionResult> {
+  const boss = await getSession();
+  if (!boss || boss.role !== "BOSS" || boss.mustChangePassword) return { ok: false, msg: "Tidak diizinkan" };
+
+  const filterJenis = jenis === "PENGUMUMAN" || jenis === "PANGGILAN" ? jenis : undefined;
+  const where = filterJenis ? { jenis: filterJenis } : {};
+
+  const penerima = await db.notifikasi.findMany({
+    where: filterJenis ? { pengumuman: { jenis: filterJenis } } : {},
+    select: { userId: true },
+    distinct: ["userId"],
+  });
+
+  const { count } = await db.pengumuman.deleteMany({ where });
+  if (count === 0) return { ok: false, msg: "Tidak ada riwayat untuk dihapus" };
+
+  emitToUsers(
+    penerima.map((r) => r.userId),
+    "ubah",
+  );
+  emitToBoss("ubah");
+  refreshAll();
+  return { ok: true, msg: `${count} riwayat dihapus` };
+}
+
 /** Karyawan menandai satu notifikasi sudah dibaca / siap. Idempoten. */
 export async function tandaiNotifDibaca(notifId: string): Promise<{ ok: boolean; msg?: string }> {
   const user = await getSession();

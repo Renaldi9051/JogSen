@@ -2,8 +2,6 @@ import { requirePage } from "@/lib/auth";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
 import { NotifList } from "@/components/karyawan/NotifList";
-import { PushSetupCard } from "@/components/karyawan/PushSetupCard";
-import { NotifPreferencesCard } from "@/components/karyawan/NotifPreferencesCard";
 
 export default async function KaryawanNotifikasiPage() {
   const me = await requirePage("KARYAWAN");
@@ -12,7 +10,7 @@ export default async function KaryawanNotifikasiPage() {
     <>
       <PageHeader
         title="Notifikasi"
-        subtitle="Pengumuman dan panggilan nama dari boss"
+        subtitle="Riwayat pengumuman dan panggilan dari boss"
         actions={
           <>
             <UserPill name={me.name} tone="light" />
@@ -20,8 +18,6 @@ export default async function KaryawanNotifikasiPage() {
           </>
         }
       />
-      <PushSetupCard variant="card" />
-      <NotifPreferencesCard />
       <NotifList />
     </>
   );

@@ -87,7 +87,7 @@ export function PengumumanForm({ karyawan }: { karyawan: KaryawanOption[] }) {
   const state = mode === "PENGUMUMAN" ? stateAnnounce : stateCall;
 
   return (
-    <Card className="min-w-0 lg:sticky lg:top-6 lg:flex-[1_1_380px]">
+    <Card className="min-w-0 lg:flex-[1_1_380px]">
       {/* Segmented switch: Pengumuman vs Panggil Nama */}
       <div
         role="tablist"

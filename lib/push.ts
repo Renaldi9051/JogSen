@@ -189,7 +189,7 @@ export async function kirimPushTes(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
       JSON.stringify({
         title: "Tes Notifikasi JogSen",
-        body: "Berhasil! Pengumuman & panggilan dari boss akan masuk ke bar notifikasi HP ini.",
+        body: "Berhasil! Pengumuman dan panggilan dari boss akan otomatis masuk ke perangkat ini.",
         url: "/karyawan/notifikasi",
         tag: `tes-${Date.now()}`,
         urgent: true,

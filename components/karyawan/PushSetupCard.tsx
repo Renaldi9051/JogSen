@@ -6,6 +6,7 @@ import {
   simpanPushSubscription,
   tesPushSubscription,
 } from "@/app/actions/push";
+import { isMobileDevice, playNotifSound, readSoundEnabled } from "@/lib/notif-sound";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormError } from "@/components/FormError";
@@ -106,7 +107,7 @@ async function subscribeWithRetry(
  * - Jika izin notifikasi sudah disetujui namun layanan Google FCM diblokir jaringan/HP (`AbortError`),
  *   otomatis beralih ke mode `local-only` (notifikasi sistem + saluran bunyi notifikasi HP saat web terbuka).
  */
-export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner" }) {
+export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner" | "inline" }) {
   const [status, setStatus] = useState<PushStatus>("checking");
   const [endpoint, setEndpoint] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -221,7 +222,7 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
       if (!publicKey) {
         const keyRes = await ambilVapidPublicKey();
         if (!keyRes.ok || !keyRes.publicKey) {
-          setError(keyRes.msg ?? "Gagal menyiapkan notifikasi HP.");
+          setError(keyRes.msg ?? "Gagal menyiapkan notifikasi.");
           return;
         }
         publicKey = keyRes.publicKey;
@@ -249,7 +250,7 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
       } catch {}
       setEndpoint(payload.endpoint);
       setStatus("active");
-      setInfo("Notifikasi HP aktif.");
+      setInfo("Notifikasi aktif di perangkat ini.");
     } catch (err) {
       console.error("Gagal aktifkan Web Push:", err);
       const e = err as { name?: string; message?: string } | undefined;
@@ -262,11 +263,11 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
         setError("Notifikasi baru aktif saat aplikasi dibuka. Ganti jaringan/WiFi lalu coba aktifkan ulang.");
       } else if (e?.name === "NotAllowedError") {
         setStatus("denied");
-        setError("Izin notifikasi ditolak. Aktifkan di pengaturan browser HP.");
+        setError("Izin notifikasi ditolak. Aktifkan di pengaturan browser.");
       } else if (e?.name === "InvalidStateError") {
         setError("Gagal menyambungkan notifikasi. Muat ulang halaman lalu coba lagi.");
       } else {
-        setError("Gagal mengaktifkan notifikasi HP. Coba lagi nanti.");
+        setError("Gagal mengaktifkan notifikasi. Coba lagi nanti.");
       }
     } finally {
       setBusy(false);
@@ -288,9 +289,9 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
       } catch {}
       setEndpoint("");
       setStatus("ready");
-      setInfo("Notifikasi HP di perangkat ini dimatikan.");
+      setInfo("Notifikasi di perangkat ini dimatikan.");
     } catch {
-      setError("Gagal mematikan notifikasi HP.");
+      setError("Gagal mematikan notifikasi.");
     } finally {
       setBusy(false);
     }
@@ -301,6 +302,9 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
     setInfo("");
     setBusy(true);
     try {
+      // Khusus laptop/PC, putar bunyi khas JogSen saat tes (di HP sudah memakai nada notif sistem).
+      const shouldPlayDesktopChime = !isMobileDevice() && readSoundEnabled();
+
       // Mode penuh (Web Push server): tes jalur FCM / Apple APNs sungguhan.
       if (status === "active" && endpoint) {
         const res = await tesPushSubscription(endpoint);
@@ -312,7 +316,8 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
           }
           return;
         }
-        setInfo("Notifikasi tes dikirim. Cek bar notifikasi HP kamu.");
+        if (shouldPlayDesktopChime) playNotifSound("PANGGILAN");
+        setInfo("Notifikasi tes dikirim.");
         return;
       }
 
@@ -320,14 +325,15 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
       if (Notification.permission === "granted" && "serviceWorker" in navigator) {
         const readyReg = await navigator.serviceWorker.ready;
         await readyReg.showNotification("Tes Notifikasi JogSen", {
-          body: "Notifikasi HP berhasil aktif.",
+          body: "Notifikasi berhasil aktif di perangkat ini.",
           icon: "/pwa-icon-192.png",
           badge: "/pwa-badge-96.png",
           tag: `tes-lokal-${Date.now()}`,
           silent: false,
           data: { url: "/karyawan/notifikasi" },
         });
-        setInfo("Notifikasi tes dikirim. Cek bar notifikasi HP kamu.");
+        if (shouldPlayDesktopChime) playNotifSound("PANGGILAN");
+        setInfo("Notifikasi tes dikirim.");
       }
     } catch {
       setError("Gagal mengirim notifikasi tes.");
@@ -353,19 +359,19 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
   }
 
   if (status === "checking") {
+    if (variant === "inline") {
+      return <p className="text-xs text-muted">Memeriksa dukungan notifikasi...</p>;
+    }
     return (
       <Card gap="gap-2">
-        <div className="text-sm font-semibold text-ink">Notifikasi HP (seperti APK)</div>
-        <p className="text-xs text-muted">Memeriksa dukungan notifikasi perangkat ini...</p>
+        <div className="text-sm font-semibold text-ink">Notifikasi perangkat</div>
+        <p className="text-xs text-muted">Memeriksa dukungan notifikasi...</p>
       </Card>
     );
   }
 
-  return (
-    <Card
-      gap="gap-3"
-      className={status === "ready" || status === "ios-needs-install" ? "border border-primary/25 bg-accent-soft/40" : undefined}
-    >
+  const body = (
+    <>
       <div className="flex flex-wrap items-start gap-3">
         <span
           className={
@@ -390,26 +396,26 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
         <div className="min-w-0 flex-1">
           <div className="text-sm font-bold text-ink">
             {status === "active"
-              ? "Notifikasi HP aktif"
+              ? "Notifikasi aktif"
               : status === "local-only"
-                ? "Notifikasi HP aktif sebagian"
+                ? "Notifikasi aktif sebagian"
                 : status === "ios-needs-install"
                   ? "Pasang JogSen di layar utama"
                   : status === "denied"
                     ? "Izin notifikasi diblokir"
                     : status === "unsupported"
-                      ? "Notifikasi HP tidak didukung"
-                      : "Aktifkan notifikasi HP"}
+                      ? "Notifikasi tidak didukung"
+                      : "Aktifkan notifikasi"}
           </div>
           <p className="mt-0.5 text-[13px] leading-relaxed text-body">
             {status === "active"
-              ? "Pengumuman dan panggilan otomatis masuk ke HP ini."
+              ? "Pengumuman dan panggilan otomatis masuk ke perangkat ini."
               : status === "local-only"
-                ? "Notifikasi masuk saat aplikasi dibuka. Ganti jaringan lalu coba aktifkan ulang agar masuk saat ditutup."
+                ? "Notifikasi masuk saat aplikasi dibuka. Ganti jaringan lalu aktifkan ulang agar masuk saat ditutup."
                 : status === "ios-needs-install"
                   ? "Ketuk Bagikan → Tambahkan ke Layar Utama, lalu buka JogSen dari ikon tersebut."
                   : status === "denied"
-                    ? "Izinkan notifikasi untuk JogSen di pengaturan browser HP, lalu muat ulang."
+                    ? "Izinkan notifikasi untuk JogSen di pengaturan browser, lalu muat ulang."
                     : status === "unsupported"
                       ? "Browser ini belum mendukung notifikasi latar belakang."
                       : "Terima pengumuman dan panggilan walau aplikasi ditutup."}
@@ -428,7 +434,7 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
         {status === "ready" && (
           <Button variant="primary" size="md" onClick={() => void aktifkan()} disabled={busy}>
             <BellIcon size={16} />
-            {busy ? "Mengaktifkan..." : "Aktifkan notifikasi HP"}
+            {busy ? "Mengaktifkan..." : "Aktifkan notifikasi"}
           </Button>
         )}
 
@@ -439,7 +445,7 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
               {busy ? "Menyambung..." : "Aktifkan ulang"}
             </Button>
             <Button variant="outline" size="sm" onClick={() => void kirimTes()} disabled={busy}>
-              Tes notif HP
+              Tes notif
             </Button>
             <Button variant="outline" size="sm" onClick={() => void matikan()} disabled={busy}>
               Matikan
@@ -451,7 +457,7 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
           <>
             <Button variant="outline" size="sm" onClick={() => void kirimTes()} disabled={busy}>
               <BellIcon size={15} />
-              {busy ? "Mengirim..." : "Tes notif HP"}
+              {busy ? "Mengirim..." : "Tes notif"}
             </Button>
             <Button variant="outline" size="sm" onClick={() => void matikan()} disabled={busy}>
               Matikan
@@ -466,6 +472,19 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
           </Button>
         )}
       </div>
+    </>
+  );
+
+  if (variant === "inline") {
+    return <div className="flex flex-col gap-3 rounded-control bg-panel/60 p-3.5">{body}</div>;
+  }
+
+  return (
+    <Card
+      gap="gap-3"
+      className={status === "ready" || status === "ios-needs-install" ? "border border-primary/25 bg-accent-soft/40" : undefined}
+    >
+      {body}
     </Card>
   );
 }

@@ -9,6 +9,8 @@ import { GantiPasswordForm, GantiPasswordRow } from "@/components/GantiPasswordC
 import { GantiUsernameForm, GantiUsernameRow } from "@/components/GantiUsernameCard";
 import { LogoutButton } from "@/components/LogoutButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { NotifPreferencesCard, NotifSettingsRow } from "@/components/karyawan/NotifPreferencesCard";
+import { PushSetupCard } from "@/components/karyawan/PushSetupCard";
 
 // Desain: Ui/KARYAWAN "Akun karyawan" (PC) dan "Akun karyawan (HP)".
 // Kartu "Perangkat terdaftar" dihapus bersama fitur kunci perangkat (17 Des 2026).
@@ -37,11 +39,12 @@ export default async function AkunPage() {
           <GantiUsernameRow username={me.username} />
           <GantiPasswordRow />
           <ThemeToggle initialTheme={theme} cookieName={cookieName} variant="row" />
-          <Link href="/karyawan/riwayat" className="flex min-h-14 items-center gap-3 text-ink">
+          <Link href="/karyawan/riwayat" className="flex min-h-14 items-center gap-3 border-b border-divider text-ink">
             <CalendarIcon size={20} />
             <span className="flex-1 text-sm font-medium">Riwayat absen</span>
             <ChevronRightIcon className="text-muted" />
           </Link>
+          <NotifSettingsRow />
         </div>
 
         <p className="px-1 text-xs leading-relaxed text-muted">Lupa password? Minta boss untuk reset password dari menu Karyawan.</p>
@@ -64,12 +67,17 @@ export default async function AkunPage() {
             <h2 className="text-base font-semibold">Ganti Username</h2>
             <GantiUsernameForm username={me.username} />
           </Card>
+
+          <PushSetupCard variant="card" />
         </div>
 
-        <Card className="min-w-0 flex-[1_1_360px]">
-          <h2 className="text-base font-semibold">Ganti Password</h2>
-          <GantiPasswordForm />
-        </Card>
+        <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-4">
+          <Card>
+            <h2 className="text-base font-semibold">Ganti Password</h2>
+            <GantiPasswordForm />
+          </Card>
+          <NotifPreferencesCard />
+        </div>
       </div>
     </>
   );
