@@ -17,6 +17,7 @@ import { AbsenPanel } from "@/components/karyawan/AbsenPanel";
 import { IzinForm } from "@/components/karyawan/IzinForm";
 import { PulangCepat } from "@/components/karyawan/PulangCepat";
 import { CutiKaryawan } from "@/components/karyawan/CutiKaryawan";
+import { PushSetupCard } from "@/components/karyawan/PushSetupCard";
 import { ReportIcon } from "@/components/icons";
 
 // Desain: Ui/KARYAWAN "Beranda karyawan" (PC) dan "Absen karyawan" (HP).
@@ -166,6 +167,8 @@ export default async function KaryawanBeranda() {
           </>
         }
       />
+
+      <PushSetupCard variant="banner" />
 
       <div className="flex flex-col gap-[18px] lg:flex-row lg:flex-wrap lg:items-start lg:gap-4">
         <AbsenPanel

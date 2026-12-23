@@ -14,6 +14,11 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "JogSen",
   description: "Jogja Creative Pro Absen: absensi dan laporan progress karyawan",
+  appleWebApp: {
+    capable: true,
+    title: "JogSen",
+    statusBarStyle: "default",
+  },
 };
 
 export async function generateViewport(): Promise<Viewport> {

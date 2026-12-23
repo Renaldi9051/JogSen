@@ -84,6 +84,7 @@ TOLERANSI_MENIT=15
 # Akun boss pertama (wajib ganti password saat login pertama).
 BOSS_USERNAME=boss
 BOSS_PASSWORD=$boss_pw
+VAPID_SUBJECT=https://$DOMAIN
 EOF
   chown "$APP_USER:$APP_USER" "$APP_DIR/.env"
   chmod 600 "$APP_DIR/.env"
@@ -99,6 +100,20 @@ if [ ! -f "$site" ]; then
 server {
     listen 80;
     server_name $DOMAIN;
+
+    # Endpoint SSE notifikasi real-time tanpa buffering Nginx.
+    location /api/notif/stream {
+        proxy_pass http://127.0.0.1:3000;   # samakan kalau APP_PORT di .env diubah
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+    }
 
     location / {
         proxy_pass http://127.0.0.1:3000;   # samakan kalau APP_PORT di .env diubah

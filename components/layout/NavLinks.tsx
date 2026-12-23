@@ -2,20 +2,23 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarIcon, ClockIcon, DashboardIcon, DotsIcon, GearIcon,
+  BellIcon, CalendarIcon, ClockIcon, DashboardIcon, DotsIcon, GearIcon,
   HomeIcon, MapPinIcon, ReportIcon, UserIcon, UsersIcon,
 } from "@/components/icons";
 import { cn } from "@/components/ui/cn";
+import { useUnreadNotifCount } from "@/components/karyawan/notif-badge-context";
 import { isActive, type IconKey, type NavItem, type NavSection } from "./nav";
 
 const icons: Record<IconKey, (p: { size?: number }) => React.ReactNode> = {
   dashboard: DashboardIcon, clock: ClockIcon, users: UsersIcon, report: ReportIcon, pin: MapPinIcon,
   gear: GearIcon, home: HomeIcon, calendar: CalendarIcon, user: UserIcon, dots: DotsIcon,
+  bell: BellIcon,
 };
 
 /** Menu sidebar PC. Item aktif: latar primary, teks putih. */
 export function SidebarNav({ sections }: { sections: NavSection[] }) {
   const pathname = usePathname();
+  const unreadNotif = useUnreadNotifCount();
   return (
     <nav aria-label="Menu utama" className="flex flex-col gap-1">
       {sections.map((s, i) => (
@@ -24,6 +27,7 @@ export function SidebarNav({ sections }: { sections: NavSection[] }) {
           {s.items.map((item) => {
             const active = isActive(item, pathname);
             const Icon = icons[item.icon];
+            const badge = item.href === "/karyawan/notifikasi" ? unreadNotif : 0;
             return (
               <Link
                 key={item.href}
@@ -35,7 +39,18 @@ export function SidebarNav({ sections }: { sections: NavSection[] }) {
                 )}
               >
                 <Icon size={18} />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {badge > 0 && (
+                  <span
+                    aria-label={`${badge} belum dibaca`}
+                    className={cn(
+                      "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums",
+                      active ? "bg-white text-primary" : "bg-primary text-white",
+                    )}
+                  >
+                    {badge > 99 ? "99+" : badge}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -48,6 +63,7 @@ export function SidebarNav({ sections }: { sections: NavSection[] }) {
 /** Bottom tab bar HP. Item aktif: warna primary, tebal 700. */
 export function TabBar({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
+  const unreadNotif = useUnreadNotifCount();
   return (
     <nav
       aria-label="Menu utama"
@@ -57,17 +73,28 @@ export function TabBar({ items }: { items: NavItem[] }) {
       {items.map((item) => {
         const active = isActive(item, pathname);
         const Icon = icons[item.icon];
+        const badge = item.href === "/karyawan/notifikasi" ? unreadNotif : 0;
         return (
           <Link
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex flex-col items-center gap-1 py-1.5 text-[11px]",
+              "relative flex flex-col items-center gap-1 py-1.5 text-[11px]",
               active ? "font-bold text-primary-text" : "font-medium text-muted",
             )}
           >
-            <Icon size={22} />
+            <span className="relative">
+              <Icon size={22} />
+              {badge > 0 && (
+                <span
+                  aria-label={`${badge} belum dibaca`}
+                  className="absolute -top-1.5 -right-2.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white tabular-nums"
+                >
+                  {badge > 99 ? "99+" : badge}
+                </span>
+              )}
+            </span>
             {item.label}
           </Link>
         );

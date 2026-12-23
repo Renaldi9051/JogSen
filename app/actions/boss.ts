@@ -118,6 +118,8 @@ export async function hapusKaryawan(userId: string, namaDiketik: string): Promis
     db.perubahanUsername.deleteMany({ where: { userId } }),
     db.pulangCepat.deleteMany({ where: { userId } }),
     db.cuti.deleteMany({ where: { userId } }),
+    db.notifikasi.deleteMany({ where: { userId } }),
+    db.pushSubscription.deleteMany({ where: { userId } }),
     db.user.delete({ where: { id: userId } }),
   ]);
   refresh();

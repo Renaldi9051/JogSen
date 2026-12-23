@@ -1,7 +1,7 @@
 // Menu sidebar (PC) dan bottom tab bar (HP), sesuai Ui/KOMPONEN.
 export type IconKey =
   | "dashboard" | "clock" | "users" | "report" | "pin" | "gear"
-  | "home" | "calendar" | "user" | "dots";
+  | "home" | "calendar" | "user" | "dots" | "bell";
 
 export type NavItem = {
   href: string;
@@ -23,6 +23,7 @@ export const bossSidebar: NavSection[] = [
       { href: "/boss/rekap", label: "Rekap Absen", icon: "clock" },
       { href: "/boss/karyawan", label: "Karyawan", icon: "users" },
       { href: "/boss/laporan", label: "Laporan Progress", icon: "report" },
+      { href: "/boss/pengumuman", label: "Pengumuman", icon: "bell" },
     ],
   },
   {
@@ -39,7 +40,7 @@ export const bossTabs: NavItem[] = [
   { href: "/boss/rekap", label: "Rekap", icon: "clock" },
   { href: "/boss/karyawan", label: "Karyawan", icon: "users" },
   { href: "/boss/laporan", label: "Laporan", icon: "report" },
-  { href: "/boss/lainnya", label: "Lainnya", icon: "dots", also: ["/boss/lokasi", "/boss/pengaturan"] },
+  { href: "/boss/lainnya", label: "Akun", icon: "user", also: ["/boss/lokasi", "/boss/pengaturan", "/boss/pengumuman"] },
 ];
 
 export const karyawanSidebar: NavSection[] = [
@@ -49,6 +50,7 @@ export const karyawanSidebar: NavSection[] = [
       { href: "/karyawan", label: "Beranda & Absen", icon: "home", exact: true },
       { href: "/karyawan/riwayat", label: "Riwayat Absen", icon: "calendar" },
       { href: "/karyawan/laporan", label: "Laporan Progress", icon: "report" },
+      { href: "/karyawan/notifikasi", label: "Notifikasi", icon: "bell" },
       { href: "/karyawan/akun", label: "Akun", icon: "user" },
     ],
   },
@@ -58,6 +60,7 @@ export const karyawanTabs: NavItem[] = [
   { href: "/karyawan", label: "Beranda", icon: "home", exact: true },
   { href: "/karyawan/riwayat", label: "Riwayat", icon: "calendar" },
   { href: "/karyawan/laporan", label: "Laporan", icon: "report" },
+  { href: "/karyawan/notifikasi", label: "Notif", icon: "bell" },
   { href: "/karyawan/akun", label: "Akun", icon: "user" },
 ];
 

@@ -41,6 +41,9 @@ model User {
   perubahanUsername   PerubahanUsername[]
   pulangCepat         PulangCepat[]
   cuti                Cuti[]
+  pengumumanDikirim   Pengumuman[]        @relation("PengumumanPengirim")
+  notifikasi          Notifikasi[]        @relation("NotifikasiUser")
+  pushSubscriptions   PushSubscription[]  @relation("PushSubUser")
 }
 
 model Attendance {
@@ -184,4 +187,66 @@ model Cuti {
   @@index([userId, mulai])
   @@index([status])
   @@index([selesai])
+}
+
+/// Jenis pesan dari boss ke karyawan (23 Des 2026).
+enum JenisPengumuman {
+  PENGUMUMAN // dikirim ke semua karyawan aktif
+  PANGGILAN // memanggil 1 atau beberapa karyawan tertentu
+}
+
+/// Pengumuman atau panggilan nama yang dikirim boss.
+model Pengumuman {
+  id         String          @id @default(cuid())
+  jenis      JenisPengumuman
+  judul      String
+  isi        String          @default("")
+  pengirimId String
+  pengirim   User            @relation("PengumumanPengirim", fields: [pengirimId], references: [id])
+  createdAt  DateTime        @default(now()) @db.Timestamptz
+
+  penerima Notifikasi[]
+
+  @@index([createdAt])
+  @@index([jenis, createdAt])
+}
+
+/// Satu baris notif per karyawan penerima; sekaligus menyimpan status sudah dibaca/direspons.
+model Notifikasi {
+  id           String     @id @default(cuid())
+  pengumumanId String
+  pengumuman   Pengumuman @relation(fields: [pengumumanId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation("NotifikasiUser", fields: [userId], references: [id])
+  dibacaAt     DateTime?  @db.Timestamptz
+  createdAt    DateTime   @default(now()) @db.Timestamptz
+
+  @@unique([pengumumanId, userId])
+  @@index([userId, dibacaAt, createdAt])
+  @@index([pengumumanId, dibacaAt])
+}
+
+/// Langganan Web Push per perangkat/browser karyawan (23 Des 2026).
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation("PushSubUser", fields: [userId], references: [id])
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String   @default("")
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([userId])
+}
+
+/// Kunci VAPID fallback (satu baris, id = 1) bila VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY
+/// belum diisi di .env. Private key hanya dibaca server, tidak pernah dikirim ke client.
+model PushConfig {
+  id         Int      @id @default(1)
+  publicKey  String
+  privateKey String
+  subject    String   @default("mailto:admin@jogsen.app")
+  createdAt  DateTime @default(now()) @db.Timestamptz
 }

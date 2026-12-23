@@ -5,7 +5,7 @@ import { getSetting } from "@/lib/setting";
 import { fmtHHMM } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Avatar } from "@/components/ui/Avatar";
-import { ChevronRightIcon, ClockIcon, LockIcon, MapPinIcon, ReportIcon, SunIcon, UserIcon } from "@/components/icons";
+import { BellIcon, ChevronRightIcon, ClockIcon, GearIcon, LockIcon, MapPinIcon, ReportIcon, UserIcon } from "@/components/icons";
 import { LogoutButton } from "@/components/LogoutButton";
 
 // Desain: Ui/BOSS "Lainnya boss (HP)". Menu HP saja; di PC isinya ada di sidebar.
@@ -15,7 +15,7 @@ export default async function LainnyaPage() {
 
   return (
     <>
-      <PageHeader title="Lainnya" />
+      <PageHeader title="Akun" />
 
       <section className="flex items-center gap-3.5 rounded-card bg-card p-4">
         <Avatar name={me.name} tone="dark" size={52} />
@@ -26,6 +26,7 @@ export default async function LainnyaPage() {
       </section>
 
       <nav className="rounded-card bg-card px-4 py-1">
+        <Row href="/boss/pengumuman" icon={<BellIcon size={20} />} label="Pengumuman & panggil nama" />
         <Row href="/boss/lokasi" icon={<MapPinIcon size={20} />} label="Lokasi & radius kantor" value={`${setting.officeRadiusM} m`} />
         <Row
           href="/boss/pengaturan#jam-kerja"
@@ -36,7 +37,7 @@ export default async function LainnyaPage() {
         <Row href="/boss/pengaturan#laporan" icon={<ReportIcon size={20} />} label="Aturan laporan & hari libur" value={setting.laporanWajib ? "Wajib" : "Tidak wajib"} />
         <Row href="/boss/pengaturan#ubah-akun" icon={<UserIcon size={20} />} label="Nama & username" value={`@${me.username}`} />
         <Row href="/boss/pengaturan#password" icon={<LockIcon size={20} />} label="Ganti password" />
-        <Row href="/boss/pengaturan#tampilan" icon={<SunIcon size={20} />} label="Tampilan" />
+        <Row href="/boss/pengaturan" icon={<GearIcon size={20} />} label="Pengaturan" />
       </nav>
 
       <LogoutButton variant="danger" />

@@ -10,6 +10,8 @@ import { fmtHHMM, fmtJam, fmtJarak, fmtNama, fmtTanggalPanjang } from "@/lib/for
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Logo } from "@/components/Logo";
 import { Avatar, UserPill } from "@/components/ui/Avatar";
+import { ButtonLink } from "@/components/ui/Button";
+import { BellIcon } from "@/components/icons";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
 import { Table } from "@/components/ui/Table";
@@ -107,7 +109,15 @@ export default async function BossDashboard() {
             <span className="hidden lg:inline"> · Jam masuk {fmtHHMM(setting.jamMasuk)}</span>
           </>
         }
-        actions={<UserPill name={me.name} tone="dark" />}
+        actions={
+          <div className="flex items-center gap-2.5">
+            <ButtonLink href="/boss/pengumuman" variant="outline" size="sm">
+              <BellIcon size={16} />
+              Pengumuman
+            </ButtonLink>
+            <UserPill name={me.name} tone="dark" />
+          </div>
+        }
       />
 
       {!workday && (

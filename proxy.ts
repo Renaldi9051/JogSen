@@ -23,7 +23,7 @@ export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const go = (to: string) => NextResponse.redirect(new URL(to, req.url));
 
-  if (pathname === "/sesi") return NextResponse.next();
+  if (pathname === "/sesi" || under(pathname, "/api/notif")) return NextResponse.next();
 
   const s = await readSession(req);
 

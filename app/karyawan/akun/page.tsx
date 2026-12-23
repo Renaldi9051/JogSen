@@ -9,6 +9,8 @@ import { GantiPasswordForm, GantiPasswordRow } from "@/components/GantiPasswordC
 import { GantiUsernameForm, GantiUsernameRow } from "@/components/GantiUsernameCard";
 import { LogoutButton } from "@/components/LogoutButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { NotifPreferencesCard } from "@/components/karyawan/NotifPreferencesCard";
+import { PushSetupCard } from "@/components/karyawan/PushSetupCard";
 
 // Desain: Ui/KARYAWAN "Akun karyawan" (PC) dan "Akun karyawan (HP)".
 // Kartu "Perangkat terdaftar" dihapus bersama fitur kunci perangkat (17 Des 2026).
@@ -45,6 +47,8 @@ export default async function AkunPage() {
         </div>
 
         <p className="px-1 text-xs leading-relaxed text-muted">Lupa password? Minta boss untuk reset password dari menu Karyawan.</p>
+        <NotifPreferencesCard />
+        <PushSetupCard variant="card" />
         <LogoutButton variant="danger" />
       </div>
 
@@ -66,10 +70,14 @@ export default async function AkunPage() {
           </Card>
         </div>
 
-        <Card className="min-w-0 flex-[1_1_360px]">
-          <h2 className="text-base font-semibold">Ganti Password</h2>
-          <GantiPasswordForm />
-        </Card>
+        <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-4">
+          <Card>
+            <h2 className="text-base font-semibold">Ganti Password</h2>
+            <GantiPasswordForm />
+          </Card>
+          <NotifPreferencesCard />
+          <PushSetupCard variant="card" />
+        </div>
       </div>
     </>
   );

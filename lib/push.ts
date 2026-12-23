@@ -1,0 +1,169 @@
+import "server-only";
+import { generateVAPIDKeys, sendNotification, setVapidDetails } from "web-push";
+import { db } from "@/lib/db";
+
+export type PushPayload = {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+  urgent: boolean;
+  notifId: string;
+};
+
+type VapidKeys = {
+  publicKey: string;
+  privateKey: string;
+  subject: string;
+};
+
+const DEFAULT_SUBJECT = "mailto:admin@jogsen.app";
+
+/** Validasi endpoint push agar hanya URL HTTPS sah yang disimpan. */
+export function isValidPushEndpoint(endpoint: string): boolean {
+  if (!endpoint || endpoint.length > 2048) return false;
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ambil pasangan kunci VAPID:
+ * 1) Prioritaskan env (`VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` + opsional `VAPID_SUBJECT`).
+ * 2) Bila belum diisi di .env, buat sekali otomatis dan simpan di `PushConfig` (id = 1)
+ *    agar Web Push langsung berjalan di VPS tanpa harus SSH manual.
+ * `privateKey` hanya pernah dipakai di server, tidak pernah dikirim ke client.
+ */
+async function getVapidKeys(preferredSubject?: string): Promise<VapidKeys> {
+  const envPublic = process.env.VAPID_PUBLIC_KEY?.trim();
+  const envPrivate = process.env.VAPID_PRIVATE_KEY?.trim();
+  const envSubject = process.env.VAPID_SUBJECT?.trim();
+
+  if (envPublic && envPrivate) {
+    return {
+      publicKey: envPublic,
+      privateKey: envPrivate,
+      subject: envSubject || preferredSubject || DEFAULT_SUBJECT,
+    };
+  }
+
+  const existing = await db.pushConfig.findUnique({ where: { id: 1 } });
+  if (existing) {
+    return {
+      publicKey: existing.publicKey,
+      privateKey: existing.privateKey,
+      subject: envSubject || preferredSubject || existing.subject || DEFAULT_SUBJECT,
+    };
+  }
+
+  const generated = generateVAPIDKeys();
+  const subject = envSubject || preferredSubject || DEFAULT_SUBJECT;
+  await db.pushConfig.createMany({
+    data: [{ id: 1, publicKey: generated.publicKey, privateKey: generated.privateKey, subject }],
+    skipDuplicates: true,
+  });
+  const saved = await db.pushConfig.findUniqueOrThrow({ where: { id: 1 } });
+  return {
+    publicKey: saved.publicKey,
+    privateKey: saved.privateKey,
+    subject: envSubject || preferredSubject || saved.subject || DEFAULT_SUBJECT,
+  };
+}
+
+/** Public key VAPID aman dikirim ke browser karyawan untuk `pushManager.subscribe`. */
+export async function getPublicVapidKey(preferredSubject?: string): Promise<string> {
+  const { publicKey } = await getVapidKeys(preferredSubject);
+  return publicKey;
+}
+
+/**
+ * Kirim Web Push ke semua perangkat aktif milik daftar karyawan.
+ * Aman dipanggil setelah transaksi DB: tidak melempar error agar notif in-app tetap terkirim,
+ * dan otomatis menghapus langganan yang sudah kedaluwarsa (HTTP 404 / 410).
+ */
+export async function kirimPushKeUsers(userIds: string[], payload: PushPayload, preferredSubject?: string) {
+  if (userIds.length === 0) return;
+
+  try {
+    const subs = await db.pushSubscription.findMany({
+      where: { userId: { in: userIds }, user: { isActive: true } },
+      select: { id: true, endpoint: true, p256dh: true, auth: true },
+    });
+    if (subs.length === 0) return;
+
+    const { publicKey, privateKey, subject } = await getVapidKeys(preferredSubject);
+    setVapidDetails(subject, publicKey, privateKey);
+
+    const bodyJson = JSON.stringify(payload);
+    const results = await Promise.allSettled(
+      subs.map((sub) =>
+        sendNotification(
+          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          bodyJson,
+          { TTL: payload.urgent ? 86_400 : 3600, urgency: payload.urgent ? "high" : "normal" },
+        ),
+      ),
+    );
+
+    const deadIds: string[] = [];
+    results.forEach((res, i) => {
+      if (res.status === "rejected") {
+        const statusCode = (res.reason as { statusCode?: number } | undefined)?.statusCode;
+        if (statusCode === 404 || statusCode === 410) {
+          deadIds.push(subs[i].id);
+        } else {
+          console.error("Gagal kirim Web Push:", statusCode ?? res.reason);
+        }
+      }
+    });
+
+    if (deadIds.length > 0) {
+      await db.pushSubscription.deleteMany({ where: { id: { in: deadIds } } });
+    }
+  } catch (err) {
+    console.error("Error dispatch Web Push:", err);
+  }
+}
+
+/** Kirim Web Push percobaan ke satu perangkat milik karyawan yang sedang login. */
+export async function kirimPushTes(
+  userId: string,
+  endpoint: string,
+  preferredSubject?: string,
+): Promise<{ ok: boolean; msg?: string }> {
+  const sub = await db.pushSubscription.findFirst({
+    where: { endpoint, userId },
+    select: { id: true, endpoint: true, p256dh: true, auth: true },
+  });
+  if (!sub) return { ok: false, msg: "Perangkat ini belum terdaftar. Aktifkan ulang notifikasi HP." };
+
+  const { publicKey, privateKey, subject } = await getVapidKeys(preferredSubject);
+  setVapidDetails(subject, publicKey, privateKey);
+
+  try {
+    await sendNotification(
+      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+      JSON.stringify({
+        title: "Tes Notifikasi JogSen",
+        body: "Berhasil! Pengumuman & panggilan dari boss akan masuk ke bar notifikasi HP ini.",
+        url: "/karyawan/notifikasi",
+        tag: `tes-${Date.now()}`,
+        urgent: true,
+        notifId: "tes",
+      } satisfies PushPayload),
+      { TTL: 120, urgency: "high" },
+    );
+    return { ok: true };
+  } catch (err) {
+    const statusCode = (err as { statusCode?: number } | undefined)?.statusCode;
+    if (statusCode === 404 || statusCode === 410) {
+      await db.pushSubscription.deleteMany({ where: { id: sub.id } });
+      return { ok: false, msg: "Izin notifikasi perangkat ini sudah kedaluwarsa. Silakan aktifkan ulang." };
+    }
+    console.error("Gagal tes Web Push:", statusCode ?? err);
+    return { ok: false, msg: "Gagal mengirim notifikasi tes. Coba lagi nanti." };
+  }
+}
