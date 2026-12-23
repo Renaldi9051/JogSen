@@ -8,7 +8,7 @@ import type { JenisPengumumanDTO } from "@/lib/notif-types";
 const SOUND_KEY = "jogsen:notif-sound";
 const POPUP_KEY = "jogsen:notif-popup";
 
-const SAMPLE_RATE = 22050;
+const SAMPLE_RATE = 16000;
 const wavUrlCache: Partial<Record<JenisPengumumanDTO, string>> = {};
 let sharedAudioEl: HTMLAudioElement | null = null;
 let sharedCtx: AudioContext | null = null;
@@ -118,8 +118,14 @@ function buildJogsenWavUrl(jenis: JenisPengumumanDTO): string {
     view.setInt16(44 + i * 2, s16, true);
   }
 
-  const blob = new Blob([buffer], { type: "audio/wav" });
-  const url = URL.createObjectURL(blob);
+  // Pakai data: URI base64 (bukan blob: URL) agar andal di iOS Standalone PWA dan Android WebAPK.
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  const url = `data:audio/wav;base64,${window.btoa(binary)}`;
   wavUrlCache[jenis] = url;
   return url;
 }
@@ -289,8 +295,12 @@ export function playNotifSound(jenis: JenisPengumumanDTO) {
     if (el) {
       const url = buildJogsenWavUrl(jenis);
       el.pause();
-      if (el.src !== url) el.src = url;
-      el.currentTime = 0;
+      if (el.src !== url) {
+        el.src = url;
+      } else if (el.readyState > 0) {
+        // Jangan set currentTime saat readyState === 0 (Safari/iOS melempar InvalidStateError).
+        el.currentTime = 0;
+      }
       el.volume = 1;
       const p = el.play();
       if (p && typeof p.catch === "function") {

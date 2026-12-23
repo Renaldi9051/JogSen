@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
 import { useNotif } from "./NotifCenter";
 import { playNotifSound } from "@/lib/notif-sound";
 import { Card } from "@/components/ui/Card";
@@ -7,12 +8,27 @@ import { Switch } from "@/components/ui/Field";
 import { BellIcon, VolumeOffIcon, VolumeOnIcon } from "@/components/icons";
 
 /**
- * Pengaturan on/off notifikasi khusus karyawan (per perangkat/browser):
+ * Pengaturan on/off notifikasi khusus karyawan (per perangkat):
  * - Popup otomatis saat ada pengumuman atau panggilan baru
- * - Suara ciri khas JogSen saat notifikasi masuk (+ tombol tes bunyi)
+ * - Suara notifikasi di aplikasi (+ tombol Tes bunyi dengan umpan balik)
  */
 export function NotifPreferencesCard() {
   const { popupEnabled, togglePopup, soundEnabled, toggleSound } = useNotif();
+  const [playing, setPlaying] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  function handleTestSound() {
+    playNotifSound("PANGGILAN");
+    setPlaying(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setPlaying(false), 1400);
+  }
 
   return (
     <Card gap="gap-1">
@@ -24,52 +40,47 @@ export function NotifPreferencesCard() {
           <BellIcon size={18} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold text-ink">Popup otomatis di web</div>
+          <div className="text-sm font-semibold text-ink">Popup otomatis</div>
           <p className="text-xs leading-relaxed text-muted">
             {popupEnabled
-              ? "Pengumuman & panggilan langsung muncul sebagai popup saat web terbuka."
-              : "Popup dimatikan. Pesan baru tetap tersimpan di menu Notifikasi & badge angka."}
+              ? "Tampilkan popup saat ada pengumuman atau panggilan baru."
+              : "Popup dimatikan. Pesan tetap masuk di menu Notif."}
           </p>
         </div>
         <Switch
           checked={popupEnabled}
           onChange={togglePopup}
-          aria-label="Aktifkan popup notifikasi otomatis di web"
+          aria-label="Aktifkan popup otomatis"
         />
       </div>
 
       {/* On/off suara notifikasi */}
-      <div className="flex flex-wrap items-center gap-3 pt-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-panel text-ink">
-          {soundEnabled ? <VolumeOnIcon size={18} /> : <VolumeOffIcon size={18} />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold text-ink">Suara notifikasi di web</div>
-          <p className="text-xs leading-relaxed text-muted">
-            {soundEnabled
-              ? "Nada khas JogSen untuk PC atau saat notifikasi HP belum diaktifkan. Jika Notifikasi HP aktif, HP otomatis memakai saluran nada notifikasi perangkat (bukan media)."
-              : "Suara di dalam web dimatikan di perangkat ini."}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {soundEnabled && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                playNotifSound("PANGGILAN");
-              }}
-              title="Dengarkan bunyi panggilan ciri khas JogSen"
-            >
-              Tes bunyi
-            </Button>
-          )}
+      <div className="flex flex-col gap-2.5 pt-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-panel text-ink">
+            {soundEnabled ? <VolumeOnIcon size={18} /> : <VolumeOffIcon size={18} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-ink">Suara notifikasi</div>
+            <p className="text-xs leading-relaxed text-muted">
+              {soundEnabled ? "Putar bunyi saat notifikasi masuk di aplikasi." : "Suara dimatikan."}
+            </p>
+          </div>
           <Switch
             checked={soundEnabled}
             onChange={toggleSound}
             aria-label="Aktifkan suara notifikasi"
           />
         </div>
+
+        {soundEnabled && (
+          <div className="pl-[52px]">
+            <Button variant="outline" size="sm" onClick={handleTestSound}>
+              <VolumeOnIcon size={15} />
+              {playing ? "Memutar bunyi..." : "Tes bunyi"}
+            </Button>
+          </div>
+        )}
       </div>
     </Card>
   );

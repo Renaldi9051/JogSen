@@ -59,15 +59,10 @@ export async function hapusPushSubscription(endpoint: string): Promise<{ ok: boo
   return { ok: true };
 }
 
-/** Kirim notifikasi tes ke perangkat ini (opsional tunda 0–10 detik untuk uji layar terkunci). */
-export async function tesPushSubscription(endpoint: string, delaySec = 0): Promise<{ ok: boolean; msg?: string }> {
+/** Kirim notifikasi tes ke perangkat ini untuk memastikan bar notif HP berfungsi. */
+export async function tesPushSubscription(endpoint: string): Promise<{ ok: boolean; msg?: string }> {
   const user = await getSession();
   if (!user || user.role !== "KARYAWAN" || user.mustChangePassword) return { ok: false, msg: "Tidak diizinkan" };
-
-  const waitSec = Math.max(0, Math.min(10, Math.floor(Number(delaySec) || 0)));
-  if (waitSec > 0) {
-    await new Promise((resolve) => setTimeout(resolve, waitSec * 1000));
-  }
 
   return kirimPushTes(user.id, String(endpoint ?? "").trim(), await subjectFromHeaders());
 }
