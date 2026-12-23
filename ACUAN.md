@@ -831,7 +831,7 @@ Mengikuti bagian 10, dengan penyesuaian berikut (langkah lengkap di `README.md`)
 - **Boss mengganti nama dan username sendiri (18 Des 2026)**: di Pengaturan → Akun Boss (HP: Lainnya → Nama & username), action `simpanAkunBoss`. Tanpa konfirmasi password (keputusan pemilik). Username mengikuti aturan yang sama (`lib/username.ts`) dan harus unik; sesi tetap berjalan, login berikutnya pakai username baru. Karyawan bisa mengganti username sendiri (lihat catatan berikutnya). Seed hanya membuat akun boss kalau belum ada akun berperan BOSS, supaya seed ulang setelah boss ganti username tidak membuat boss kedua dengan password dari `.env`.
 - **Karyawan mengganti username sendiri (18 Des 2026)**: di Akun (PC: kartu Ganti Username; HP: baris Ganti username), action `gantiUsername`, tanpa konfirmasi password (keputusan pemilik). Hanya username; nama dan jabatan tetap diatur boss. Aturan username sama (`lib/username.ts`), harus unik dan berbeda dari yang sekarang. Setiap perubahan dicatat di tabel `PerubahanUsername` (lama, baru, waktu). Boss melihat perubahan 7 hari terakhir: kartu "Perubahan Username" di dashboard (PC dan HP, tidak tampil kalau kosong) dan label "dulu @lama" di Kelola Karyawan. Riwayat ikut terhapus saat akun karyawan dihapus.
 - **Boss mengubah jabatan karyawan (18 Des 2026)**: tombol pensil "Ubah jabatan" di kolom Aksi Kelola Karyawan (HP: menu "..." pada kartu), action `ubahJabatan`. Kosong = tanpa jabatan, maksimal 100 karakter. Daftar karyawan memakai format baris 1 "Nama · Jabatan", baris 2 "@username".
-- **Scroll di PC (18 Des 2026)**: bingkai dan sidebar diam setinggi layar, hanya isi halaman (`main`) yang di-scroll (`components/layout/AppShell.tsx`). HP tetap scroll halaman biasa. Scrollbar di semua area bergaya tema: tipis, pil, warna krem, oranye saat ditarik (`app/globals.css`).
+- **Scroll di PC (diubah 23 Des 2026)**: semula 18 Des 2026 bingkai & sidebar diam dengan scroll terpisah di sidebar dan `main`; diubah menjadi **satu scroll bawaan browser** di `components/layout/AppShell.tsx` dan `components/layout/Sidebar.tsx` agar tidak muncul beberapa scrollbar sekaligus (terutama di layar laptop pendek). Scrollbar tetap bergaya tema (`app/globals.css`).
 
 ### Persentase kehadiran (22 Des 2026)
 
@@ -892,6 +892,35 @@ Keputusan pemilik: perlu persetujuan boss, tidak mengurangi persen, tanpa jatah,
 - **Total pengajuan** (baru): hari kerja satu pengajuan cuti dihitung penuh dari tanggal mulai sampai selesai, walau melewati akhir bulan (mis. 23 Des – 3 Jan = 5: 23, 28, 29, 30 Des + 1 Jan; 24, 25, 31 Des libur). Kolom **Cuti** di Rekap Absen (halaman, kartu HP, Excel bulanan "Cuti (total pengajuan)") = jumlah total pengajuan cuti DISETUJUI yang menyentuh bulan itu, jadi pengajuan yang sama tampil penuh di Rekap Desember dan Januari.
 - Detail karyawan (hanya di sini dua-duanya tampil): kotak cuti di atas kalender menulis "Cuti N hari kerja di <bulan>" + "Total pengajuan: M hari kerja", dan tiap pengajuan "M hari kerja (N di <bulan>)".
 - Hari libur dihitung untuk seluruh rentang pengajuan, termasuk yang sudah lewat (`hariKerjaRentang` di `lib/workday.ts`), dipakai juga oleh kotak Cuti dashboard dan kartu Cuti karyawan. Sebelumnya hanya libur mulai hari ini yang dikurangi, sehingga cuti yang sedang berjalan bisa terhitung lebih.
+
+### Pengumuman & Notifikasi (23 Des 2026)
+
+Keputusan pemilik: in-app real-time (SSE + fallback polling) dengan popup otomatis saat web terbuka dan suara opsional; pengumuman ke semua karyawan aktif, panggilan nama bisa 1 atau beberapa karyawan + pesan singkat opsional; karyawan mengonfirmasi "Sudah dibaca / Siap, saya mengerti" dan status baca tampil ke boss; ditambah Web Push + PWA untuk notifikasi layar kunci HP.
+
+- **Skema & migrasi** (`20261223083500_pengumuman_notifikasi`, `20261223085000_web_push`):
+  - Enum `JenisPengumuman`: `PENGUMUMAN | PANGGILAN`.
+  - Model `Pengumuman`: `jenis`, `judul`, `isi`, `pengirimId`, `createdAt`.
+  - Model `Notifikasi`: `pengumumanId` (cascade delete), `userId`, `dibacaAt`, `createdAt`; unik per `[pengumumanId, userId]`. Ikut terhapus saat akun karyawan dihapus (`hapusKaryawan`).
+- **Real-time & keamanan**:
+  - Pub/sub in-memory (`lib/notif-bus.ts`, `globalThis`), route handler `GET /api/notif/stream` (SSE, `X-Accel-Buffering: no`, heartbeat 25 detik) dan `GET /api/notif` (JSON `no-store`).
+  - SSE hanya mengirim nama event (`ready`, `baru`, `ubah`) tanpa isi pesan; data asli selalu diambil ulang lewat `/api/notif` atau `router.refresh()` setelah verifikasi sesi DB.
+  - `proxy.ts` melewatkan `/api/notif/*` ke route handler agar request API yang tidak terautentikasi mendapat `401`, bukan redirect ke HTML `/login`.
+  - `scripts/setup-vps.sh` menyertakan blok Nginx khusus `location /api/notif/stream` (`proxy_buffering off;`, HTTP/1.1, `proxy_read_timeout 3600s`).
+- **Sisi Boss (`/boss/pengumuman`)**:
+  - Tab **Pengumuman** (judul maks. 120, isi maks. 2000 → semua karyawan aktif) dan tab **Panggil Nama** (cari + pilih 1 atau banyak karyawan aktif, pesan singkat opsional maks. 500).
+  - Riwayat lengkap dengan filter (`Semua / Pengumuman / Panggilan`), progres baca tiap karyawan (terbuka otomatis untuk Panggilan, bisa dilipat untuk Pengumuman), tombol hapus, dan `BossNotifListener` yang menyegarkan status baca secara otomatis saat karyawan merespons.
+  - Navigasi: sidebar PC `Pengumuman` (ikon bel `BellIcon`), menu HP `Akun` → `Pengumuman & panggil nama`, serta tombol cepat di header Dashboard boss.
+  - Menu tab bawah HP boss `Lainnya` diubah menjadi `Akun` (ikon orang, konsisten dengan tab karyawan; judul halaman `/boss/lainnya` menjadi `Akun`), dan baris `Tampilan` di dalamnya diubah menjadi `Pengaturan` dengan ikon roda gigi (`GearIcon` asli, menuju `/boss/pengaturan`). Route `/boss/lainnya` tetap dipertahankan agar link lama tidak putus.
+- **Sisi Karyawan (`/karyawan/notifikasi` + `NotifProvider`)**:
+  - Dipasang di `app/karyawan/layout.tsx`: satu koneksi SSE, fallback polling 30 detik saat terputus, sync saat tab aktif/`online`, badge jumlah belum dibaca di sidebar PC, bottom tab bar HP (`Notif`), dan judul tab browser `(N) JogSen`.
+  - Popup otomatis: modal tengah untuk **Panggilan** (`Siap, saya mengerti` / `Tutup sementara`), kartu mengambang untuk **Pengumuman** (`Sudah dibaca` / `Lihat semua` / `X`), serta bunyi ciri khas JogSen berbasis Web Audio API (`lib/notif-sound.ts`, preferensi `localStorage` `jogsen:notif-sound`, `DynamicsCompressorNode`, plus getar singkat di Android).
+  - Saklar on/off khusus karyawan (`NotifPreferencesCard`, tersedia di `/karyawan/notifikasi` dan `/karyawan/akun`): **Popup otomatis di web** (`jogsen:notif-popup`) dan **Suara notifikasi** (`jogsen:notif-sound` + tombol *Tes bunyi*), terpisah dari kontrol on/off Web Push HP.
+- **Web Push + PWA (notif bar / layar kunci HP)**:
+  - Paket `web-push`, tabel `PushSubscription` (ikut terhapus di `hapusKaryawan`) dan `PushConfig` (fallback otomatis kunci VAPID satu kali di DB bila `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` belum diisi di `.env`; `privateKey` server-only).
+  - Manifest PWA (`app/manifest.ts`), ikon prerender (`app/pwa-icon-192.png`, `app/pwa-icon-512.png`, `app/pwa-maskable-512.png`, `app/pwa-badge-96.png`), `appleWebApp` metadata di `app/layout.tsx`, serta Service Worker `public/sw.js` khusus push/click (tanpa caching fetch HTML/API, mengirim sinyal `JOGSEN_PUSH` ke tab terbuka).
+  - Header `Cache-Control: no-cache, no-store, must-revalidate` dan `Service-Worker-Allowed: /` untuk `/sw.js` di `next.config.ts`.
+  - Komponen `PushSetupCard` di `/karyawan/notifikasi` & `/karyawan/akun` (lengkap: aktifkan, tes notif HP, matikan, tombol instal ikon aplikasi) dan banner ringkas di Beranda karyawan selama belum aktif, termasuk panduan *Add to Home Screen* untuk iOS Safari.
+  - Langganan kedaluwarsa (`404`/`410`) dihapus otomatis; jika satu HP dipakai bergantian, `upsert` pada `endpoint` memindahkan kepemilikan ke akun yang sedang login.
 
 ### Catatan terbuka
 
