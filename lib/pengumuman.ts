@@ -4,7 +4,7 @@ import { fmtNama } from "@/lib/format";
 import type { NotifItemDTO, NotifSnapshot } from "@/lib/notif-types";
 
 /** Daftar notifikasi karyawan + jumlah yang belum dibaca. */
-export async function listNotifikasiKaryawan(userId: string, limit = 100): Promise<NotifSnapshot> {
+export async function listNotifikasiKaryawan(userId: string, limit = 50): Promise<NotifSnapshot> {
   const [unreadCount, rows] = await Promise.all([
     db.notifikasi.count({ where: { userId, dibacaAt: null } }),
     db.notifikasi.findMany({

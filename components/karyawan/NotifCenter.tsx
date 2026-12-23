@@ -185,7 +185,10 @@ export function NotifProvider({ initial, children }: { initial: NotifSnapshot; c
     let cancelled = false;
     void navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
-      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => {
+        void reg.update().catch(() => {});
+        return navigator.serviceWorker.ready;
+      })
       .then((reg) => reg.pushManager.getSubscription())
       .then((sub) => {
         if (cancelled || !sub) return;
@@ -335,7 +338,7 @@ export function NotifProvider({ initial, children }: { initial: NotifSnapshot; c
 
     const pollTimer = setInterval(() => {
       if (!closed && document.visibilityState === "visible") void refresh();
-    }, 10_000);
+    }, 4_000);
 
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();

@@ -11,6 +11,7 @@ import { LogoutButton } from "@/components/LogoutButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NotifPreferencesCard, NotifSettingsRow } from "@/components/karyawan/NotifPreferencesCard";
 import { PushSetupCard } from "@/components/karyawan/PushSetupCard";
+import { InstallAppCard, InstallAppRow } from "@/components/InstallAppPrompt";
 
 // Desain: Ui/KARYAWAN "Akun karyawan" (PC) dan "Akun karyawan (HP)".
 // Kartu "Perangkat terdaftar" dihapus bersama fitur kunci perangkat (17 Des 2026).
@@ -45,6 +46,7 @@ export default async function AkunPage() {
             <ChevronRightIcon className="text-muted" />
           </Link>
           <NotifSettingsRow />
+          <InstallAppRow />
         </div>
 
         <p className="px-1 text-xs leading-relaxed text-muted">Lupa password? Minta boss untuk reset password dari menu Karyawan.</p>
@@ -69,6 +71,7 @@ export default async function AkunPage() {
           </Card>
 
           <PushSetupCard variant="card" />
+          <InstallAppCard />
         </div>
 
         <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-4">

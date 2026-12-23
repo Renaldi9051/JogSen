@@ -5,6 +5,7 @@ import { KaryawanSidebar } from "@/components/layout/KaryawanSidebar";
 import { TabBar } from "@/components/layout/NavLinks";
 import { karyawanTabs } from "@/components/layout/nav";
 import { NotifProvider } from "@/components/karyawan/NotifCenter";
+import { InstallAppPrompt } from "@/components/InstallAppPrompt";
 
 export default async function KaryawanLayout({ children }: LayoutProps<"/karyawan">) {
   // Tiap halaman tetap memanggil requirePage sendiri; ini untuk layout + notifikasi real-time.
@@ -15,6 +16,7 @@ export default async function KaryawanLayout({ children }: LayoutProps<"/karyawa
       <AppShell sidebar={<KaryawanSidebar />} tabBar={<TabBar items={karyawanTabs} />}>
         {children}
       </AppShell>
+      <InstallAppPrompt />
     </NotifProvider>
   );
 }

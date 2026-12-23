@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
 
       const heartbeat = setInterval(() => {
         safeEnqueue(": keepalive\n\n");
-      }, 25_000);
+      }, 20_000);
 
       const teardown = () => {
         if (closed) return;
@@ -60,7 +60,8 @@ export async function GET(req: NextRequest) {
       cleanup = teardown;
       req.signal.addEventListener("abort", teardown, { once: true });
 
-      // Kirim sinyal siap agar Nginx / browser segera membuka buffer stream.
+      // Kirim padding awal + sinyal siap agar buffer Nginx/proxy segera ter-flush.
+      safeEnqueue(`: ${" ".repeat(2048)}\n\n`);
       sendEvent("ready", "ok");
     },
     cancel() {
@@ -72,6 +73,7 @@ export async function GET(req: NextRequest) {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
+      "Content-Encoding": "none",
       Connection: "keep-alive",
       "X-Accel-Buffering": "no",
     },

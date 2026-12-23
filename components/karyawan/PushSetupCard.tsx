@@ -10,7 +10,7 @@ import { isMobileDevice, playNotifSound, readSoundEnabled } from "@/lib/notif-so
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormError } from "@/components/FormError";
-import { BellIcon, CheckIcon, DownloadIcon, WarningIcon } from "@/components/icons";
+import { BellIcon, CheckIcon, WarningIcon } from "@/components/icons";
 
 type PushStatus =
   | "checking"
@@ -20,11 +20,6 @@ type PushStatus =
   | "ready"
   | "local-only"
   | "active";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
 
 const LOCAL_FALLBACK_KEY = "jogsen:push-local-fallback";
 
@@ -113,24 +108,8 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const syncedRef = useRef(false);
   const vapidKeyRef = useRef<string | null>(null);
-
-  // Tangkap event instalasi PWA (Android Chrome / Desktop Chromium).
-  useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e as BeforeInstallPromptEvent);
-    };
-    const onInstalled = () => setInstallPrompt(null);
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
-  }, []);
 
   // Cek dukungan browser, status iOS standalone, izin, SW, dan prefetch VAPID key saat mount.
   useEffect(() => {
@@ -342,17 +321,6 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
     }
   }, [endpoint, status]);
 
-  const instalAplikasi = useCallback(async () => {
-    if (!installPrompt) return;
-    try {
-      await installPrompt.prompt();
-      await installPrompt.userChoice;
-      setInstallPrompt(null);
-    } catch {
-      // User membatalkan prompt instalasi.
-    }
-  }, [installPrompt]);
-
   // Di Beranda, sembunyikan banner kalau sudah aktif (penuh/lokal), sedang dicek, atau browser tidak mendukung.
   if (variant === "banner" && (status === "checking" || status === "active" || status === "local-only" || status === "unsupported")) {
     return null;
@@ -463,13 +431,6 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
               Matikan
             </Button>
           </>
-        )}
-
-        {installPrompt && (
-          <Button variant="outline" size={status === "active" || status === "local-only" ? "sm" : "md"} onClick={() => void instalAplikasi()} disabled={busy}>
-            <DownloadIcon size={16} />
-            Pasang ikon aplikasi
-          </Button>
         )}
       </div>
     </>

@@ -1,6 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
-import { generateVAPIDKeys, sendNotification, setVapidDetails } from "web-push";
+import { generateVAPIDKeys, sendNotification } from "web-push";
 import { db } from "@/lib/db";
 
 export type PushPayload = {
@@ -108,10 +108,62 @@ export async function getPublicVapidKey(preferredSubject?: string): Promise<stri
   return publicKey;
 }
 
+/** Apakah error Web Push bersifat sementara (layak diulang): network/timeout/429/5xx. */
+function isTransientPushError(err: unknown): boolean {
+  const statusCode = (err as { statusCode?: number } | undefined)?.statusCode;
+  if (typeof statusCode === "number") {
+    return statusCode === 429 || statusCode >= 500;
+  }
+  // Error jaringan / DNS / ECONNRESET / timeout tanpa HTTP statusCode.
+  return true;
+}
+
+/**
+ * Kirim satu Web Push dengan retry otomatis (maks. 3 percobaan: 0ms, +400ms, +900ms)
+ * untuk mengatasi kegagalan percobaan pertama saat koneksi dingin ke FCM / Apple APNs.
+ */
+async function sendWithRetry(
+  sub: { endpoint: string; p256dh: string; auth: string },
+  bodyJson: string,
+  vapid: VapidKeys,
+  ttl: number,
+) {
+  const delays = [400, 900];
+  let lastErr: unknown;
+
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      await sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        bodyJson,
+        {
+          TTL: ttl,
+          urgency: "high",
+          timeout: 10_000,
+          vapidDetails: {
+            subject: vapid.subject,
+            publicKey: vapid.publicKey,
+            privateKey: vapid.privateKey,
+          },
+        },
+      );
+      return;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < delays.length && isTransientPushError(err)) {
+        await new Promise((r) => setTimeout(r, delays[attempt]));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr;
+}
+
 /**
  * Kirim Web Push ke semua perangkat aktif milik daftar karyawan.
- * Selalu memakai `urgency: "high"` & `TTL: 86400` agar Android Doze / layar terkunci
- * langsung membangunkan notifikasi (tidak ditahan oleh FCM).
+ * Selalu memakai `urgency: "high"` & `TTL: 86400` + retry otomatis untuk error sementara
+ * agar Android Doze / layar terkunci langsung membangunkan notifikasi tanpa gagal di percobaan pertama.
  * Otomatis menghapus langganan yang kedaluwarsa (HTTP 404 / 410).
  */
 export async function kirimPushKeUsers(
@@ -128,18 +180,10 @@ export async function kirimPushKeUsers(
     });
     if (subs.length === 0) return { total: 0, sent: 0, failed: 0 };
 
-    const { publicKey, privateKey, subject } = await getVapidKeys(preferredSubject);
-    setVapidDetails(subject, publicKey, privateKey);
-
+    const vapid = await getVapidKeys(preferredSubject);
     const bodyJson = JSON.stringify(trimPayload(payload));
     const results = await Promise.allSettled(
-      subs.map((sub) =>
-        sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          bodyJson,
-          { TTL: 86_400, urgency: "high" },
-        ),
-      ),
+      subs.map((sub) => sendWithRetry(sub, bodyJson, vapid, 86_400)),
     );
 
     const deadIds: string[] = [];
@@ -179,14 +223,13 @@ export async function kirimPushTes(
     where: { endpoint, userId },
     select: { id: true, endpoint: true, p256dh: true, auth: true },
   });
-  if (!sub) return { ok: false, msg: "Perangkat ini belum terdaftar. Aktifkan ulang notifikasi HP." };
+  if (!sub) return { ok: false, msg: "Perangkat ini belum terdaftar. Aktifkan ulang notifikasi." };
 
-  const { publicKey, privateKey, subject } = await getVapidKeys(preferredSubject);
-  setVapidDetails(subject, publicKey, privateKey);
+  const vapid = await getVapidKeys(preferredSubject);
 
   try {
-    await sendNotification(
-      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+    await sendWithRetry(
+      sub,
       JSON.stringify({
         title: "Tes Notifikasi JogSen",
         body: "Berhasil! Pengumuman dan panggilan dari boss akan otomatis masuk ke perangkat ini.",
@@ -195,7 +238,8 @@ export async function kirimPushTes(
         urgent: true,
         notifId: "tes",
       } satisfies PushPayload),
-      { TTL: 120, urgency: "high" },
+      vapid,
+      120,
     );
     return { ok: true };
   } catch (err) {

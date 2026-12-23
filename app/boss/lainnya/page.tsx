@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Avatar } from "@/components/ui/Avatar";
 import { BellIcon, ChevronRightIcon, ClockIcon, GearIcon, LockIcon, MapPinIcon, ReportIcon, UserIcon } from "@/components/icons";
 import { LogoutButton } from "@/components/LogoutButton";
+import { InstallAppRow } from "@/components/InstallAppPrompt";
 
 // Desain: Ui/BOSS "Lainnya boss (HP)". Menu HP saja; di PC isinya ada di sidebar.
 export default async function LainnyaPage() {
@@ -38,6 +39,7 @@ export default async function LainnyaPage() {
         <Row href="/boss/pengaturan#ubah-akun" icon={<UserIcon size={20} />} label="Nama & username" value={`@${me.username}`} />
         <Row href="/boss/pengaturan#password" icon={<LockIcon size={20} />} label="Ganti password" />
         <Row href="/boss/pengaturan" icon={<GearIcon size={20} />} label="Pengaturan" />
+        <InstallAppRow />
       </nav>
 
       <LogoutButton variant="danger" />
