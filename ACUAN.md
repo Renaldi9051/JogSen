@@ -922,7 +922,6 @@ Keputusan pemilik: in-app real-time (SSE + fallback polling) dengan popup otomat
   - Komponen `PushSetupCard` hanya di `/karyawan/notifikasi` (lengkap: aktifkan, tes notif HP, matikan, tombol instal ikon aplikasi, prefetch VAPID key, retry 3x, serta fallback `local-only` saat FCM diblokir) dan banner ringkas di Beranda karyawan selama belum aktif, termasuk panduan *Add to Home Screen* untuk iOS Safari.
   - Polling pengaman 10 detik saat tab aktif di `NotifCenter` (dan 15 detik di `BossNotifListener`) agar notifikasi mobile tetap masuk walau Nginx lama mem-buffer SSE.
   - Pengiriman Web Push memakai `urgency: "high"` & `TTL: 86400` untuk semua jenis (pengumuman maupun panggilan) agar tidak ditahan Android Doze saat layar terkunci, payload dipotong aman di bawah 4 KB, `showNotification` dijalankan pertama kali di `sw.js` (dengan fallback opsi minimal + handler `pushsubscriptionchange`), dan `NotifCenter` menyinkronkan langganan secara diam-diam di semua halaman karyawan.
-  - Tombol **Tes layar terkunci (5 dtk)** di `PushSetupCard` (tunda 5 detik di server) + panduan izin latar belakang Android (Autostart & baterai tanpa pembatasan untuk MIUI/HyperOS/Oppo/Vivo/Realme) dan iPhone.
   - Langganan kedaluwarsa (`404`/`410`) dihapus otomatis; jika satu HP dipakai bergantian, `upsert` pada `endpoint` memindahkan kepemilikan ke akun yang sedang login.
 
 ### Catatan terbuka
