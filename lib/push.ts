@@ -1,4 +1,5 @@
 import "server-only";
+import { headers } from "next/headers";
 import { generateVAPIDKeys, sendNotification, setVapidDetails } from "web-push";
 import { db } from "@/lib/db";
 
@@ -11,6 +12,12 @@ export type PushPayload = {
   notifId: string;
 };
 
+export type PushDispatchSummary = {
+  total: number;
+  sent: number;
+  failed: number;
+};
+
 type VapidKeys = {
   publicKey: string;
   privateKey: string;
@@ -18,6 +25,28 @@ type VapidKeys = {
 };
 
 const DEFAULT_SUBJECT = "mailto:admin@jogsen.app";
+
+/** Ambil origin HTTPS publik dari header request untuk VAPID subject (FCM & Apple APNs). */
+export async function subjectFromHeaders(): Promise<string | undefined> {
+  try {
+    const h = await headers();
+    const rawHost = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+    const host = rawHost.split(",")[0].trim().replace(/:\d+$/, "");
+    if (!host || host === "localhost" || host === "127.0.0.1" || /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+      return undefined;
+    }
+    return `https://${host}`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Potong judul/isi agar payload terenkripsi selalu aman jauh di bawah batas 4 KB FCM/APNs. */
+function trimPayload(payload: PushPayload): PushPayload {
+  const title = payload.title.length > 100 ? `${payload.title.slice(0, 97).trimEnd()}…` : payload.title;
+  const body = payload.body.length > 240 ? `${payload.body.slice(0, 237).trimEnd()}…` : payload.body;
+  return { ...payload, title, body };
+}
 
 /** Validasi endpoint push agar hanya URL HTTPS sah yang disimpan. */
 export function isValidPushEndpoint(endpoint: string): boolean {
@@ -81,36 +110,46 @@ export async function getPublicVapidKey(preferredSubject?: string): Promise<stri
 
 /**
  * Kirim Web Push ke semua perangkat aktif milik daftar karyawan.
- * Aman dipanggil setelah transaksi DB: tidak melempar error agar notif in-app tetap terkirim,
- * dan otomatis menghapus langganan yang sudah kedaluwarsa (HTTP 404 / 410).
+ * Selalu memakai `urgency: "high"` & `TTL: 86400` agar Android Doze / layar terkunci
+ * langsung membangunkan notifikasi (tidak ditahan oleh FCM).
+ * Otomatis menghapus langganan yang kedaluwarsa (HTTP 404 / 410).
  */
-export async function kirimPushKeUsers(userIds: string[], payload: PushPayload, preferredSubject?: string) {
-  if (userIds.length === 0) return;
+export async function kirimPushKeUsers(
+  userIds: string[],
+  payload: PushPayload,
+  preferredSubject?: string,
+): Promise<PushDispatchSummary> {
+  if (userIds.length === 0) return { total: 0, sent: 0, failed: 0 };
 
   try {
     const subs = await db.pushSubscription.findMany({
       where: { userId: { in: userIds }, user: { isActive: true } },
       select: { id: true, endpoint: true, p256dh: true, auth: true },
     });
-    if (subs.length === 0) return;
+    if (subs.length === 0) return { total: 0, sent: 0, failed: 0 };
 
     const { publicKey, privateKey, subject } = await getVapidKeys(preferredSubject);
     setVapidDetails(subject, publicKey, privateKey);
 
-    const bodyJson = JSON.stringify(payload);
+    const bodyJson = JSON.stringify(trimPayload(payload));
     const results = await Promise.allSettled(
       subs.map((sub) =>
         sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           bodyJson,
-          { TTL: payload.urgent ? 86_400 : 3600, urgency: payload.urgent ? "high" : "normal" },
+          { TTL: 86_400, urgency: "high" },
         ),
       ),
     );
 
     const deadIds: string[] = [];
+    let sent = 0;
+    let failed = 0;
     results.forEach((res, i) => {
-      if (res.status === "rejected") {
+      if (res.status === "fulfilled") {
+        sent++;
+      } else {
+        failed++;
         const statusCode = (res.reason as { statusCode?: number } | undefined)?.statusCode;
         if (statusCode === 404 || statusCode === 410) {
           deadIds.push(subs[i].id);
@@ -123,8 +162,10 @@ export async function kirimPushKeUsers(userIds: string[], payload: PushPayload, 
     if (deadIds.length > 0) {
       await db.pushSubscription.deleteMany({ where: { id: { in: deadIds } } });
     }
+    return { total: subs.length, sent, failed };
   } catch (err) {
     console.error("Error dispatch Web Push:", err);
+    return { total: 0, sent: 0, failed: 0 };
   }
 }
 

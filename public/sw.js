@@ -21,31 +21,65 @@ self.addEventListener("push", (event) => {
   const title = data.title || "JogSen";
   const body = data.body || (urgent ? "Nama kamu dipanggil oleh boss." : "Ada pengumuman baru dari boss.");
   const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/karyawan/notifikasi";
+  const tag = data.tag || data.notifId || "jogsen-notif";
 
   event.waitUntil(
     (async () => {
-      // Kirim sinyal ke tab JogSen yang masih terbuka (walau di background) supaya daftar & popup langsung ter-update.
-      const openClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const c of openClients) {
-        if (c.url.startsWith(self.location.origin)) {
-          c.postMessage({ type: "JOGSEN_PUSH", urgent, notifId: data.notifId || null });
-        }
+      // 1. WAJIB tampilkan notifikasi sistem TERLEBIH DAHULU sebelum operasi lain
+      //    supaya proses bangun latar belakang (cold wake) di Android/iOS tidak pernah gagal/dibatalkan OS.
+      try {
+        await self.registration.showNotification(title, {
+          body,
+          icon: "/pwa-icon-192.png",
+          badge: "/pwa-badge-96.png",
+          tag,
+          silent: false,
+          renotify: true,
+          requireInteraction: urgent,
+          vibrate: urgent ? [300, 120, 300, 120, 420] : [180, 80, 180],
+          data: { url, notifId: data.notifId || null },
+          actions: [{ action: "open", title: urgent ? "Buka sekarang" : "Lihat" }],
+        });
+      } catch {
+        // Fallback minimal jika browser (mis. Safari/WebView lama) menolak salah satu opsi seperti actions/vibrate.
+        await self.registration.showNotification(title, {
+          body,
+          icon: "/pwa-icon-192.png",
+          tag,
+          silent: false,
+          data: { url, notifId: data.notifId || null },
+        });
       }
 
-      // Selalu tampilkan notifikasi sistem (silent: false) dengan tag konsisten agar di HP Android/iOS
-      // berbunyi lewat saluran nada NOTIFIKASI perangkat (bukan volume Media).
-      await self.registration.showNotification(title, {
-        body,
-        icon: "/pwa-icon-192.png",
-        badge: "/pwa-badge-96.png",
-        tag: data.tag || data.notifId || "jogsen-notif",
-        silent: false,
-        renotify: true,
-        requireInteraction: urgent,
-        vibrate: urgent ? [300, 120, 300, 120, 420] : [180, 80, 180],
-        data: { url, notifId: data.notifId || null },
-        actions: [{ action: "open", title: urgent ? "Buka sekarang" : "Lihat" }],
-      });
+      // 2. Setelah notifikasi sistem terjamin tampil, beri tahu tab JogSen yang masih terbuka (jika ada).
+      try {
+        const openClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        for (const c of openClients) {
+          if (c.url.startsWith(self.location.origin)) {
+            c.postMessage({ type: "JOGSEN_PUSH", urgent, notifId: data.notifId || null });
+          }
+        }
+      } catch {
+        // Abaikan jika tidak ada window client aktif.
+      }
+    })(),
+  );
+});
+
+// Jika browser merotasi endpoint push di latar belakang, langganan otomatis diperbarui.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const appKey = event.oldSubscription?.options?.applicationServerKey;
+        if (!appKey) return;
+        await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appKey,
+        });
+      } catch {
+        // Akan disinkronkan ulang saat user membuka aplikasi.
+      }
     })(),
   );
 });

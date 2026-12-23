@@ -305,45 +305,51 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
     }
   }, [endpoint]);
 
-  const kirimTes = useCallback(async () => {
-    setError("");
-    setInfo("");
-    setBusy(true);
-    try {
-      // Mode penuh (Web Push server): tes jalur FCM / Apple APNs sungguhan.
-      if (status === "active" && endpoint) {
-        const res = await tesPushSubscription(endpoint);
-        if (!res.ok) {
-          setError(res.msg ?? "Gagal mengirim notifikasi tes.");
-          if (res.msg?.includes("kedaluwarsa") || res.msg?.includes("belum terdaftar")) {
-            setEndpoint("");
-            setStatus("ready");
+  const kirimTes = useCallback(
+    async (delaySec = 0) => {
+      setError("");
+      setInfo("");
+      setBusy(true);
+      try {
+        // Mode penuh (Web Push server): tes jalur FCM / Apple APNs sungguhan.
+        if (status === "active" && endpoint) {
+          if (delaySec > 0) {
+            setInfo(`Notifikasi dijadwalkan dalam ${delaySec} detik. Sekarang kunci layar HP atau keluar ke Home untuk mengetes...`);
           }
+          const res = await tesPushSubscription(endpoint, delaySec);
+          if (!res.ok) {
+            setError(res.msg ?? "Gagal mengirim notifikasi tes.");
+            if (res.msg?.includes("kedaluwarsa") || res.msg?.includes("belum terdaftar")) {
+              setEndpoint("");
+              setStatus("ready");
+            }
+            return;
+          }
+          setInfo("Notifikasi tes dikirim. Cek bar notifikasi & nada notif HP kamu.");
           return;
         }
-        setInfo("Notifikasi tes dikirim. Cek bar notifikasi & nada notif HP kamu.");
-        return;
-      }
 
-      // Mode lokal (saat FCM diblokir tapi izin notifikasi sistem aktif): tes langsung lewat Service Worker.
-      if (Notification.permission === "granted" && "serviceWorker" in navigator) {
-        const readyReg = await navigator.serviceWorker.ready;
-        await readyReg.showNotification("Tes Notifikasi JogSen", {
-          body: "Berhasil! Notifikasi sistem & saluran nada notif HP ini berfungsi.",
-          icon: "/pwa-icon-192.png",
-          badge: "/pwa-badge-96.png",
-          tag: `tes-lokal-${Date.now()}`,
-          silent: false,
-          data: { url: "/karyawan/notifikasi" },
-        });
-        setInfo("Notifikasi sistem lokal dikirim. Cek bar notifikasi & nada notif HP kamu.");
+        // Mode lokal (saat FCM diblokir tapi izin notifikasi sistem aktif): tes langsung lewat Service Worker.
+        if (Notification.permission === "granted" && "serviceWorker" in navigator) {
+          const readyReg = await navigator.serviceWorker.ready;
+          await readyReg.showNotification("Tes Notifikasi JogSen", {
+            body: "Berhasil! Notifikasi sistem & saluran nada notif HP ini berfungsi.",
+            icon: "/pwa-icon-192.png",
+            badge: "/pwa-badge-96.png",
+            tag: `tes-lokal-${Date.now()}`,
+            silent: false,
+            data: { url: "/karyawan/notifikasi" },
+          });
+          setInfo("Notifikasi sistem lokal dikirim. Cek bar notifikasi & nada notif HP kamu.");
+        }
+      } catch {
+        setError("Gagal mengirim notifikasi tes.");
+      } finally {
+        setBusy(false);
       }
-    } catch {
-      setError("Gagal mengirim notifikasi tes.");
-    } finally {
-      setBusy(false);
-    }
-  }, [endpoint, status]);
+    },
+    [endpoint, status],
+  );
 
   const instalAplikasi = useCallback(async () => {
     if (!installPrompt) return;
@@ -458,9 +464,12 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
 
         {status === "active" && (
           <>
-            <Button variant="outline" size="sm" onClick={() => void kirimTes()} disabled={busy}>
+            <Button variant="outline" size="sm" onClick={() => void kirimTes(0)} disabled={busy}>
               <BellIcon size={15} />
               {busy ? "Mengirim..." : "Tes notif HP"}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void kirimTes(5)} disabled={busy}>
+              Tes layar terkunci (5 dtk)
             </Button>
             <Button variant="outline" size="sm" onClick={() => void matikan()} disabled={busy}>
               Matikan
@@ -475,6 +484,25 @@ export function PushSetupCard({ variant = "card" }: { variant?: "card" | "banner
           </Button>
         )}
       </div>
+
+      {status === "active" && variant === "card" && (
+        <details className="rounded-control border border-line-soft bg-panel/50 px-3.5 py-2.5 text-xs text-body">
+          <summary className="cursor-pointer font-semibold text-ink">
+            Notif tidak masuk saat layar mati atau aplikasi di-swipe tutup?
+          </summary>
+          <ul className="mt-2 list-disc space-y-1.5 pl-4 leading-relaxed text-muted">
+            <li>
+              <strong className="text-ink">Pasang ke Layar Utama</strong> (menu titik tiga Chrome → <em>Instal aplikasi / Tambahkan ke layar utama</em>) supaya berjalan sebagai aplikasi mandiri, bukan sekadar tab browser.
+            </li>
+            <li>
+              <strong className="text-ink">Xiaomi / Redmi / Poco (MIUI / HyperOS), Oppo, Vivo, Realme</strong>: sistem HP sering memutus browser saat di-swipe dari <em>Recent Apps</em>. Buka <strong>Setelan HP → Aplikasi → Chrome (atau JogSen)</strong> → aktifkan <strong>Mulai Otomatis (Autostart)</strong>, ubah <strong>Penghemat Baterai → Tanpa pembatasan</strong>, dan pastikan <strong>Notifikasi layar kunci &amp; suara</strong> aktif.
+            </li>
+            <li>
+              <strong className="text-ink">iPhone (iOS 16.4+)</strong>: pastikan dibuka dari ikon <strong>Layar Utama</strong> dan di <strong>Pengaturan → Notifikasi → JogSen</strong> opsi <em>Layar Terkunci</em> &amp; <em>Bunyi</em> menyala.
+            </li>
+          </ul>
+        </details>
+      )}
     </Card>
   );
 }

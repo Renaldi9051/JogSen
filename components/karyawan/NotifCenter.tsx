@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { tandaiNotifDibaca, tandaiSemuaNotifDibaca } from "@/app/actions/pengumuman";
+import { simpanPushSubscription } from "@/app/actions/push";
 import {
   isMobileDevice,
   playNotifSound,
@@ -172,6 +173,34 @@ export function NotifProvider({ initial, children }: { initial: NotifSnapshot; c
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  // Sinkronkan langganan Web Push secara diam-diam di semua halaman karyawan
+  // (memastikan endpoint baru setelah browser merotasi pushsubscription tetap tercatat di DB).
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+
+    let cancelled = false;
+    void navigator.serviceWorker
+      .register("/sw.js", { scope: "/" })
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((sub) => {
+        if (cancelled || !sub) return;
+        const json = sub.toJSON();
+        const endpoint = json.endpoint ?? sub.endpoint;
+        const p256dh = json.keys?.p256dh ?? "";
+        const auth = json.keys?.auth ?? "";
+        if (endpoint && p256dh && auth) {
+          void simpanPushSubscription({ endpoint, p256dh, auth });
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
     };
   }, []);
 

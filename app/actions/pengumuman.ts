@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { emitToBoss, emitToUsers } from "@/lib/notif-bus";
-import { kirimPushKeUsers } from "@/lib/push";
+import { kirimPushKeUsers, subjectFromHeaders } from "@/lib/push";
 import { fmtNama } from "@/lib/format";
 import { MAX_ISI_PENGUMUMAN, MAX_JUDUL_PENGUMUMAN, MAX_PESAN_PANGGILAN } from "@/lib/notif-types";
 
@@ -50,16 +50,21 @@ export async function kirimPengumuman(_prev: PengumumanState, formData: FormData
 
   emitToUsers(userIds, "baru");
   emitToBoss("ubah");
-  await kirimPushKeUsers(userIds, {
-    title: judul,
-    body: isi,
-    url: "/karyawan/notifikasi",
-    tag: `pengumuman-${created.id}`,
-    urgent: false,
-    notifId: created.id,
-  });
+  const push = await kirimPushKeUsers(
+    userIds,
+    {
+      title: judul,
+      body: isi,
+      url: "/karyawan/notifikasi",
+      tag: `pengumuman-${created.id}`,
+      urgent: false,
+      notifId: created.id,
+    },
+    await subjectFromHeaders(),
+  );
   refreshAll();
-  return { ok: true, msg: `Pengumuman dikirim ke ${userIds.length} karyawan`, sentAt: Date.now() };
+  const pushNote = push.sent > 0 ? ` (${push.sent} perangkat HP menerima push)` : "";
+  return { ok: true, msg: `Pengumuman dikirim ke ${userIds.length} karyawan${pushNote}`, sentAt: Date.now() };
 }
 
 /** Boss memanggil 1 atau beberapa karyawan aktif lewat notifikasi web. */
@@ -95,20 +100,25 @@ export async function panggilKaryawan(_prev: PengumumanState, formData: FormData
 
   emitToUsers(userIds, "baru");
   emitToBoss("ubah");
-  await kirimPushKeUsers(userIds, {
-    title: "Panggilan dari Boss",
-    body: isi || "Nama kamu sedang dipanggil oleh boss. Segera merespons atau temui boss.",
-    url: "/karyawan/notifikasi",
-    tag: `panggilan-${created.id}`,
-    urgent: true,
-    notifId: created.id,
-  });
+  const push = await kirimPushKeUsers(
+    userIds,
+    {
+      title: "Panggilan dari Boss",
+      body: isi || "Nama kamu sedang dipanggil oleh boss. Segera merespons atau temui boss.",
+      url: "/karyawan/notifikasi",
+      tag: `panggilan-${created.id}`,
+      urgent: true,
+      notifId: created.id,
+    },
+    await subjectFromHeaders(),
+  );
   refreshAll();
   const ringkasNama =
     target.length <= 2
       ? target.map((u) => fmtNama(u.name)).join(" dan ")
       : `${target.length} karyawan`;
-  return { ok: true, msg: `Panggilan dikirim ke ${ringkasNama}`, sentAt: Date.now() };
+  const pushNote = push.sent > 0 ? ` (${push.sent} perangkat HP menerima push)` : "";
+  return { ok: true, msg: `Panggilan dikirim ke ${ringkasNama}${pushNote}`, sentAt: Date.now() };
 }
 
 /** Boss menghapus pengumuman atau panggilan beserta notifikasi penerimanya (cascade). */

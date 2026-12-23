@@ -2,17 +2,7 @@
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getPublicVapidKey, isValidPushEndpoint, kirimPushTes } from "@/lib/push";
-
-async function subjectFromHeaders(): Promise<string | undefined> {
-  const h = await headers();
-  const rawHost = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const host = rawHost.split(",")[0].trim().replace(/:\d+$/, "");
-  if (!host || host === "localhost" || host === "127.0.0.1" || /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-    return undefined;
-  }
-  return `https://${host}`;
-}
+import { getPublicVapidKey, isValidPushEndpoint, kirimPushTes, subjectFromHeaders } from "@/lib/push";
 
 /** Ambil public key VAPID untuk mendaftarkan Web Push di browser karyawan. */
 export async function ambilVapidPublicKey(): Promise<{ ok: boolean; publicKey?: string; msg?: string }> {
@@ -69,10 +59,15 @@ export async function hapusPushSubscription(endpoint: string): Promise<{ ok: boo
   return { ok: true };
 }
 
-/** Kirim notifikasi tes ke perangkat ini untuk memastikan bar notif HP berfungsi. */
-export async function tesPushSubscription(endpoint: string): Promise<{ ok: boolean; msg?: string }> {
+/** Kirim notifikasi tes ke perangkat ini (opsional tunda 0–10 detik untuk uji layar terkunci). */
+export async function tesPushSubscription(endpoint: string, delaySec = 0): Promise<{ ok: boolean; msg?: string }> {
   const user = await getSession();
   if (!user || user.role !== "KARYAWAN" || user.mustChangePassword) return { ok: false, msg: "Tidak diizinkan" };
+
+  const waitSec = Math.max(0, Math.min(10, Math.floor(Number(delaySec) || 0)));
+  if (waitSec > 0) {
+    await new Promise((resolve) => setTimeout(resolve, waitSec * 1000));
+  }
 
   return kirimPushTes(user.id, String(endpoint ?? "").trim(), await subjectFromHeaders());
 }
